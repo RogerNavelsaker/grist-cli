@@ -1,0 +1,19 @@
+[package]
+name = "grist-cli"
+version = "0.1.0"
+edition = "2021"
+description = "Rust CLI for Grist REST APIs with OAuth and API-key profiles"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "grist"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+serde_yaml_ng = "0.10"
