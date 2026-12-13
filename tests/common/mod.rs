@@ -174,7 +174,7 @@ impl Output {
 
 /// One simulated user machine: a config dir plus an in-memory credential store.
 pub struct Machine {
-    pub store: MemStore,
+    pub store: std::sync::Arc<MemStore>,
     pub config_dir: std::path::PathBuf,
 }
 
@@ -186,8 +186,16 @@ impl Machine {
             std::env::temp_dir().join(format!("grist-cli-cfg-{}-{tag}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&config_dir);
         Machine {
-            store: MemStore::default(),
+            store: std::sync::Arc::new(MemStore::default()),
             config_dir,
+        }
+    }
+
+    /// Another config dir (e.g. another user profile set) sharing this machine's credential store.
+    pub fn sibling(&self, tag: &str) -> Machine {
+        Machine {
+            store: self.store.clone(),
+            ..Machine::new(tag)
         }
     }
 
@@ -206,7 +214,7 @@ impl Machine {
         }
         let mut input = stdin.unwrap_or_default();
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let store: &dyn CredentialStore = &self.store;
+        let store: &dyn CredentialStore = &*self.store;
         let mut ctx = Ctx {
             env,
             store,
