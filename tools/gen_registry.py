@@ -34,6 +34,10 @@ for path, item in spec["paths"].items():
             "path_params": sorted(p["name"] for p in params if p["in"] == "path"),
             "query_params": sorted(p["name"] for p in params if p["in"] == "query"),
             "has_request_body": "requestBody" in o,
+            "request_body_required": bool(resolve(o["requestBody"]).get("required", False)) if "requestBody" in o else False,
+            "request_content_types": sorted(resolve(o["requestBody"]).get("content", {})) if "requestBody" in o else [],
+            "required_query_params": sorted(p["name"] for p in params if p["in"] == "query" and p.get("required")),
+            "header_params": sorted(p["name"] for p in params if p["in"] == "header"),
         })
 ops.sort(key=lambda o: (o["path"], o["method"]))
 out = json.dumps({"spec_revision": "37cec9a3d1b0e0cc6af78e068663234eb4f6a1e7", "operations": ops}, indent=2) + "\n"
