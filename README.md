@@ -3,6 +3,8 @@ Rust CLI for Grist REST APIs with OAuth and API-key profiles
 
 ## Status: milestone 3 (API-key profiles; no OAuth yet)
 
+OAuth is design-only: see [docs/oauth-design.md](docs/oauth-design.md) (evidence, confirmed facts, unknowns, proposed `--auth oauth|api-key`).
+
 - `grist api list` / `grist api describe <id>`: embedded registry of the 120 operations in the pinned official Grist OpenAPI spec (`spec/`, revision and CC BY-SA 4.0 attribution in `spec/README.md`). IDs are the spec's `operationId`s.
 - `grist --profile NAME [--doc ID] api call <id> [-p NAME=VALUE]... [-q NAME=VALUE]... [-H 'Name: v']... [--json JSON|@file|-] [-F NAME=VALUE|NAME=@file[;type=MIME][;filename=NAME]]... [-o FILE]` executes any registry operation.
 - `grist --profile NAME request METHOD /api/... [same options]` sends an arbitrary same-origin request (methods GET, POST, PUT, PATCH, DELETE, HEAD). Path must start with `/api`; an embedded `?query` passes through verbatim, `-q` pairs are appended encoded. `--doc` is rejected here (put the id in the path).
