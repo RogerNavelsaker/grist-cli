@@ -140,3 +140,100 @@ fn write_reply(mut s: TcpStream, r: Reply) {
     let _ = s.write_all(out.as_bytes());
     let _ = s.write_all(&r.body);
 }
+
+// ---- in-process CLI harness (mock credential store, temp config dir) ----
+
+use grist_cli::cli::{self, Ctx};
+use grist_cli::credstore::{CredentialStore, MemStore};
+use std::collections::HashMap;
+
+pub struct Status(pub u8);
+impl Status {
+    pub fn code(&self) -> Option<i32> {
+        Some(self.0 as i32)
+    }
+    pub fn success(&self) -> bool {
+        self.0 == 0
+    }
+}
+
+pub struct Output {
+    pub status: Status,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+impl Output {
+    pub fn out(&self) -> String {
+        String::from_utf8_lossy(&self.stdout).into_owned()
+    }
+    pub fn err(&self) -> String {
+        String::from_utf8_lossy(&self.stderr).into_owned()
+    }
+}
+
+/// One simulated user machine: a config dir plus an in-memory credential store.
+pub struct Machine {
+    pub store: MemStore,
+    pub config_dir: std::path::PathBuf,
+}
+
+impl Machine {
+    pub fn new(tag: &str) -> Machine {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let config_dir =
+            std::env::temp_dir().join(format!("grist-cli-cfg-{}-{tag}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&config_dir);
+        Machine {
+            store: MemStore::default(),
+            config_dir,
+        }
+    }
+
+    pub fn run(&self, args: &[&str], stdin: Option<&[u8]>) -> Output {
+        self.run_env(args, stdin, &[])
+    }
+
+    pub fn run_env(&self, args: &[&str], stdin: Option<&[u8]>, extra: &[(&str, &str)]) -> Output {
+        let mut env: HashMap<String, String> = HashMap::new();
+        env.insert(
+            "GRIST_CONFIG_DIR".into(),
+            self.config_dir.to_string_lossy().into_owned(),
+        );
+        for (k, v) in extra {
+            env.insert((*k).into(), (*v).into());
+        }
+        let mut input = stdin.unwrap_or_default();
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let store: &dyn CredentialStore = &self.store;
+        let mut ctx = Ctx {
+            env,
+            store,
+            stdin: &mut input,
+            interactive: false,
+            stdout_is_tty: false,
+            out: &mut out,
+            err: &mut err,
+        };
+        let argv = std::iter::once("grist")
+            .chain(args.iter().copied())
+            .map(Into::into)
+            .collect();
+        let code = cli::run(argv, &mut ctx);
+        Output {
+            status: Status(code),
+            stdout: out,
+            stderr: err,
+        }
+    }
+
+    /// `grist auth create NAME --base-url ORIGIN [--default-doc DOC]` with `key` on stdin.
+    pub fn create(&self, name: &str, origin: &str, doc: Option<&str>, key: &str) -> Output {
+        let mut a = vec!["auth", "create", name, "--base-url", origin];
+        if let Some(d) = doc {
+            a.extend(["--default-doc", d]);
+        }
+        self.run(&a, Some(format!("{key}\n").as_bytes()))
+    }
+}

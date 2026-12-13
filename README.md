@@ -1,13 +1,23 @@
 # grist-cli
 Rust CLI for Grist REST APIs with OAuth and API-key profiles
 
-## Status: milestone 2 (generic REST execution; no profiles/OAuth yet)
+## Status: milestone 3 (API-key profiles; no OAuth yet)
 
 - `grist api list` / `grist api describe <id>`: embedded registry of the 120 operations in the pinned official Grist OpenAPI spec (`spec/`, revision and CC BY-SA 4.0 attribution in `spec/README.md`). IDs are the spec's `operationId`s.
-- `grist api call <id> --base-url ORIGIN [-p NAME=VALUE]... [-q NAME=VALUE]... [-H 'Name: v']... [--json JSON|@file|-] [-F NAME=VALUE|NAME=@file[;type=MIME][;filename=NAME]]... [-o FILE]` executes any registry operation.
-- `grist request METHOD /api/... --base-url ORIGIN [same options]` sends an arbitrary same-origin request (methods GET, POST, PUT, PATCH, DELETE, HEAD). Path must start with `/api`; an embedded `?query` passes through verbatim, `-q` pairs are appended encoded.
-- `--base-url` (or `GRIST_BASE_URL`) is a bare origin such as `https://docs.getgrist.com` or `http://127.0.0.1:8484`; there is no default.
-- Interim credential: if `GRIST_API_KEY` is set it is sent as `Authorization: Bearer`. It is sent only to the base origin, only over https or loopback http. **Profiles and OAuth are not implemented.** `Authorization`/`Cookie` cannot be set with `-H`.
+- `grist --profile NAME [--doc ID] api call <id> [-p NAME=VALUE]... [-q NAME=VALUE]... [-H 'Name: v']... [--json JSON|@file|-] [-F NAME=VALUE|NAME=@file[;type=MIME][;filename=NAME]]... [-o FILE]` executes any registry operation.
+- `grist --profile NAME request METHOD /api/... [same options]` sends an arbitrary same-origin request (methods GET, POST, PUT, PATCH, DELETE, HEAD). Path must start with `/api`; an embedded `?query` passes through verbatim, `-q` pairs are appended encoded. `--doc` is rejected here (put the id in the path).
+- `Authorization`/`Cookie` cannot be set with `-H`.
+
+### Profiles and credentials (API key only)
+A profile is a name, a bare origin (https, or http on loopback only) and an optional default doc, stored in `$GRIST_CONFIG_DIR` or `$XDG_CONFIG_HOME/grist-cli` or `~/.config/grist-cli` as `profiles.json` (mode 0600, **no secrets**). The API key lives only in the OS credential store (Secret Service / Keychain / Credential Manager, service `grist-cli`, user `profile:NAME`). There is **no plaintext fallback**: if the store is unavailable, commands fail (exit 5) and nothing is written.
+
+- `grist auth create NAME --base-url ORIGIN [--default-doc ID]`: new profile; key read with echo off on a terminal, or the first stdin line when piped. Keys are never accepted as arguments or environment variables (`GRIST_API_KEY`/`GRIST_BASE_URL` are no longer read).
+- `grist --profile NAME auth login`: replace the key. `auth logout`: delete the key, keep the profile. `auth list [--json]`, `auth status`: show origin, default doc and key state (`stored`/`missing`/`unavailable`); no network, never print keys. `status` exits 1 when the key is missing.
+- Profile selection is explicit: `--profile NAME` or `GRIST_PROFILE`. Multiple profiles (several accounts, several origins, even the same origin) coexist; each request uses only its own profile's key and origin. There is no `--base-url` override, so a key cannot be pointed elsewhere.
+- Doc routing: `api call` fills the `docId` path parameter from `--doc`, else the profile default doc, else errors; `--path docId=...` also works but not together with `--doc`. Other path params are never defaulted.
+- Confinement: the key is attached only to requests on the profile origin (https or loopback http); redirects to another origin are refused before any request is sent there. Server error bodies and transport errors are scrubbed of the key (`[REDACTED]`); successful response bodies are passed through unmodified.
+- Exit codes: 2 usage, 3 transport/redirect, 4 HTTP error status, 5 profile/credential-store/config problem.
+- Not covered by automated tests: the real OS credential store backend (`OsStore`) and the hidden-prompt path; tests use an in-memory mock store and piped stdin. Live Grist behaviour is unverified.
 
 ### Serialization
 - Path params: each value percent-encoded (all but `A-Za-z0-9-._~`, so `/` becomes `%2F`); empty, `.` and `..` rejected. Unknown or missing path params are errors.
@@ -26,8 +36,8 @@ Rust CLI for Grist REST APIs with OAuth and API-key profiles
 - Multipart field names/shape are not checked against the operation's schema (e.g. `upload`, `documentName`); per-part encodings are not modelled.
 - `array`/`object` parameter styles (`style`, `explode`): the pinned spec only uses scalar parameters, so none are implemented.
 - Header parameters (`X-Sort`, `X-Limit`) are passed as given; `-H` is limited to declared headers, `Accept` and `X-*`.
-- Security: scheme alternatives (`ApiKey` / `OAuth2` scopes) are not evaluated or enforced; see credential note above.
-- Servers: spec URL `https://{gristhost}/api` has a variable (`subdomain`) that does not match the template; it is ignored in favour of `--base-url`.
+- Security: scheme alternatives (`ApiKey` / `OAuth2` scopes) are not evaluated or enforced; see profile notes above; OAuth is not implemented.
+- Servers: spec URL `https://{gristhost}/api` has a variable (`subdomain`) that does not match the template; it is ignored in favour of the profile origin.
 - One operation (`POST /docs/{docId}/states/remove`) declares no responses; it is executed like any other and the result is returned unvalidated.
 - Responses are not content-negotiated or decoded beyond HTTP transfer/content encoding; no streaming (bodies are buffered in memory).
 - `application/json` and `multipart/form-data` are the only request media types in the spec; others would be rejected.
