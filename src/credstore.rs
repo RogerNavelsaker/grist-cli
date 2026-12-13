@@ -31,10 +31,12 @@ impl std::fmt::Debug for Secret {
 }
 
 pub trait CredentialStore {
-    fn set(&self, profile: &str, key: &Secret) -> Result<(), String>;
-    fn get(&self, profile: &str) -> Result<Option<Secret>, String>;
+    // Every credential is bound to a normalized `origin` AND a `profile` name, so a key can
+    // never be read for a different server than the one it was saved for.
+    fn set(&self, origin: &str, profile: &str, key: &Secret) -> Result<(), String>;
+    fn get(&self, origin: &str, profile: &str) -> Result<Option<Secret>, String>;
     /// Returns whether a credential existed.
-    fn delete(&self, profile: &str) -> Result<bool, String>;
+    fn delete(&self, origin: &str, profile: &str) -> Result<bool, String>;
 }
 
 const SERVICE: &str = "grist-cli";
@@ -42,26 +44,32 @@ const SERVICE: &str = "grist-cli";
 /// Native OS store (Secret Service / Keychain / Credential Manager). Errors if unavailable.
 pub struct OsStore;
 
-fn entry(profile: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, &format!("profile:{profile}"))
+/// Account name of a bound credential. The `v2` scheme differs from the old unbound
+/// `profile:NAME` entries, which are therefore never found or used.
+fn account(origin: &str, profile: &str) -> String {
+    format!("v2|{origin}|{profile}")
+}
+
+fn entry(origin: &str, profile: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(SERVICE, &account(origin, profile))
         .map_err(|e| format!("OS credential store unavailable: {e}"))
 }
 
 impl CredentialStore for OsStore {
-    fn set(&self, profile: &str, key: &Secret) -> Result<(), String> {
-        entry(profile)?
+    fn set(&self, origin: &str, profile: &str, key: &Secret) -> Result<(), String> {
+        entry(origin, profile)?
             .set_password(key.expose())
             .map_err(|e| format!("OS credential store: cannot save key: {e}"))
     }
-    fn get(&self, profile: &str) -> Result<Option<Secret>, String> {
-        match entry(profile)?.get_password() {
+    fn get(&self, origin: &str, profile: &str) -> Result<Option<Secret>, String> {
+        match entry(origin, profile)?.get_password() {
             Ok(p) => Ok(Some(Secret::new(p))),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(format!("OS credential store: cannot read key: {e}")),
         }
     }
-    fn delete(&self, profile: &str) -> Result<bool, String> {
-        match entry(profile)?.delete_credential() {
+    fn delete(&self, origin: &str, profile: &str) -> Result<bool, String> {
+        match entry(origin, profile)?.delete_credential() {
             Ok(()) => Ok(true),
             Err(keyring::Error::NoEntry) => Ok(false),
             Err(e) => Err(format!("OS credential store: cannot delete key: {e}")),
@@ -74,14 +82,25 @@ impl CredentialStore for OsStore {
 pub struct MemStore(Mutex<HashMap<String, Secret>>);
 
 impl CredentialStore for MemStore {
-    fn set(&self, profile: &str, key: &Secret) -> Result<(), String> {
-        self.0.lock().unwrap().insert(profile.into(), key.clone());
+    fn set(&self, origin: &str, profile: &str, key: &Secret) -> Result<(), String> {
+        let k = account(origin, profile);
+        self.0.lock().unwrap().insert(k, key.clone());
         Ok(())
     }
-    fn get(&self, profile: &str) -> Result<Option<Secret>, String> {
-        Ok(self.0.lock().unwrap().get(profile).cloned())
+    fn get(&self, origin: &str, profile: &str) -> Result<Option<Secret>, String> {
+        Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .get(&account(origin, profile))
+            .cloned())
     }
-    fn delete(&self, profile: &str) -> Result<bool, String> {
-        Ok(self.0.lock().unwrap().remove(profile).is_some())
+    fn delete(&self, origin: &str, profile: &str) -> Result<bool, String> {
+        Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .remove(&account(origin, profile))
+            .is_some())
     }
 }

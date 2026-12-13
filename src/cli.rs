@@ -211,6 +211,12 @@ struct Session {
     key: Secret,
 }
 
+/// Origin used to bind credentials, re-normalized from the config so hand-edited
+/// metadata cannot alias another server's key.
+fn bound_origin(p: &Profile) -> Result<String, String> {
+    profile::normalize_origin(&p.base_url)
+}
+
 fn config_file(c: &Ctx) -> Result<std::path::PathBuf, String> {
     profile::config_path(|k| c.env.get(k).cloned())
 }
@@ -236,8 +242,11 @@ fn open_session(c: &Ctx, name: &str) -> Result<Session, String> {
         .get(name)
         .ok_or_else(|| format!("unknown profile `{name}`; see `grist auth list`"))?
         .clone();
-    let key = c.store.get(name)?.ok_or_else(|| {
-        format!("profile `{name}` has no stored key; run `grist --profile {name} auth login`")
+    let origin = bound_origin(&profile).map_err(|e| format!("profile `{name}`: {e}"))?;
+    let key = c.store.get(&origin, name)?.ok_or_else(|| {
+        format!(
+            "profile `{name}` has no stored key for {origin}; run `grist --profile {name} auth login`"
+        )
     })?;
     Ok(Session {
         name: name.to_string(),
@@ -317,8 +326,16 @@ fn read_key(c: &mut Ctx, label: &str) -> Result<Secret, String> {
     Ok(Secret::new(key))
 }
 
-fn key_state(c: &Ctx, name: &str) -> &'static str {
-    match c.store.get(name) {
+fn profile_origin(cfg: &Config, name: &str) -> Result<String, String> {
+    let p = cfg.profiles.get(name).ok_or("unknown profile")?;
+    bound_origin(p).map_err(|e| format!("profile `{name}`: {e}"))
+}
+
+fn key_state(c: &Ctx, p: &Profile, name: &str) -> &'static str {
+    let Ok(origin) = bound_origin(p) else {
+        return "unavailable";
+    };
+    match c.store.get(&origin, name) {
         Ok(Some(_)) => "stored",
         Ok(None) => "missing",
         Err(_) => "unavailable",
@@ -355,16 +372,16 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
                 )));
             }
             let key = read_key(c, &name).map_err(usage_err)?;
-            c.store.set(&name, &key).map_err(cred_err)?;
+            c.store.set(&base_url, &name, &key).map_err(cred_err)?;
             cfg.profiles.insert(
                 name.clone(),
                 Profile {
-                    base_url,
+                    base_url: base_url.clone(),
                     doc: default_doc,
                 },
             );
             if let Err(e) = cfg.save(&path) {
-                let _ = c.store.delete(&name);
+                let _ = c.store.delete(&base_url, &name);
                 return Err(cred_err(e));
             }
             let _ = writeln!(
@@ -381,8 +398,9 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
                     "unknown profile `{name}`; create it with `grist auth create`"
                 )));
             }
+            let origin = profile_origin(&cfg, name).map_err(cred_err)?;
             let key = read_key(c, name).map_err(usage_err)?;
-            c.store.set(name, &key).map_err(cred_err)?;
+            c.store.set(&origin, name, &key).map_err(cred_err)?;
             let _ = writeln!(c.out, "key for `{name}` saved to OS credential store");
             Ok(0)
         }
@@ -391,7 +409,7 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
             let rows: Vec<_> = cfg
                 .profiles
                 .iter()
-                .map(|(n, p)| (n.as_str(), p, key_state(c, n)))
+                .map(|(n, p)| (n.as_str(), p, key_state(c, p, n)))
                 .collect();
             if json {
                 let v: Vec<_> = rows
@@ -420,7 +438,7 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
                 .profiles
                 .get(name)
                 .ok_or_else(|| usage_err(format!("unknown profile `{name}`")))?;
-            let state = key_state(c, name);
+            let state = key_state(c, p, name);
             let _ = writeln!(c.out, "profile:  {name}");
             let _ = writeln!(c.out, "origin:   {}", p.base_url);
             let _ = writeln!(c.out, "doc:      {}", p.doc.as_deref().unwrap_or("-"));
@@ -433,7 +451,8 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
             if !cfg.profiles.contains_key(name) {
                 return Err(usage_err(format!("unknown profile `{name}`")));
             }
-            let had = c.store.delete(name).map_err(cred_err)?;
+            let origin = profile_origin(&cfg, name).map_err(cred_err)?;
+            let had = c.store.delete(&origin, name).map_err(cred_err)?;
             let _ = writeln!(
                 c.out,
                 "{}",

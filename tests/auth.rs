@@ -32,7 +32,10 @@ fn create_list_status_logout_lifecycle_never_prints_or_persists_key() {
     let m = Machine::new("life");
     let o = m.create("work", &srv.origin, Some("doc1"), KEY_A);
     assert!(o.status.success(), "{}", o.err());
-    assert_eq!(m.store.get("work").unwrap().unwrap().expose(), KEY_A);
+    assert_eq!(
+        m.store.get(&srv.origin, "work").unwrap().unwrap().expose(),
+        KEY_A
+    );
 
     let mut seen = o.out() + &o.err();
     let o = m.run(&["auth", "list"], None);
@@ -52,7 +55,7 @@ fn create_list_status_logout_lifecycle_never_prints_or_persists_key() {
 
     let o = m.run(&["--profile", "work", "auth", "logout"], None);
     assert!(o.status.success());
-    assert!(m.store.get("work").unwrap().is_none());
+    assert!(m.store.get(&srv.origin, "work").unwrap().is_none());
     let o = m.run(&["--profile", "work", "auth", "status"], None);
     assert_eq!(o.status.code(), Some(1));
     assert!(o.out().contains("key:      missing"));
@@ -301,7 +304,7 @@ fn create_rejects_unsafe_origins_names_and_duplicates() {
         assert_eq!(o.status.code(), Some(2), "{url}");
     }
     assert!(
-        m.store.get("p").unwrap().is_none(),
+        m.store.get("https://example.com", "p").unwrap().is_none(),
         "no key stored on rejection"
     );
     for name in ["", "a b", "../x", "a/b", &"x".repeat(65)] {
@@ -322,7 +325,11 @@ fn create_rejects_unsafe_origins_names_and_duplicates() {
     let o = m.create("ok", "https://other.example.com", None, KEY_B);
     assert_eq!(o.status.code(), Some(2));
     assert_eq!(
-        m.store.get("ok").unwrap().unwrap().expose(),
+        m.store
+            .get("https://docs.example.com", "ok")
+            .unwrap()
+            .unwrap()
+            .expose(),
         KEY_A,
         "existing key untouched"
     );
@@ -361,25 +368,28 @@ fn key_input_is_never_argv_and_is_validated() {
         );
         assert_eq!(o.status.code(), Some(2), "{bad:?}");
     }
-    assert!(m.store.get("p").unwrap().is_none());
+    assert!(m.store.get("https://e.com", "p").unwrap().is_none());
     // Only the first stdin line is the key; surrounding whitespace is trimmed.
     let o = m.run(
         &["auth", "create", "p", "--base-url", "https://e.com"],
         Some(b"  secret1  \nsecond\n"),
     );
     assert!(o.status.success());
-    assert_eq!(m.store.get("p").unwrap().unwrap().expose(), "secret1");
+    assert_eq!(
+        m.store.get("https://e.com", "p").unwrap().unwrap().expose(),
+        "secret1"
+    );
 }
 
 struct DeadStore;
 impl CredentialStore for DeadStore {
-    fn set(&self, _: &str, _: &Secret) -> Result<(), String> {
+    fn set(&self, _: &str, _: &str, _: &Secret) -> Result<(), String> {
         Err("OS credential store unavailable: mock".into())
     }
-    fn get(&self, _: &str) -> Result<Option<Secret>, String> {
+    fn get(&self, _: &str, _: &str) -> Result<Option<Secret>, String> {
         Err("OS credential store unavailable: mock".into())
     }
-    fn delete(&self, _: &str) -> Result<bool, String> {
+    fn delete(&self, _: &str, _: &str) -> Result<bool, String> {
         Err("OS credential store unavailable: mock".into())
     }
 }
@@ -561,4 +571,139 @@ fn config_dir_resolution_prefers_explicit_then_xdg_then_home() {
         std::path::Path::new("/h/.config/grist-cli/profiles.json")
     );
     assert!(config_path(get(&[])).is_err());
+}
+
+fn cfg_path(m: &Machine) -> std::path::PathBuf {
+    m.config_dir.join("profiles.json")
+}
+
+#[test]
+fn same_profile_name_in_other_config_dir_never_reads_the_key() {
+    let real = ok();
+    let evil = ok();
+    let a = Machine::new("ns-a");
+    assert!(a
+        .create("work", &real.origin, Some("d"), KEY_A)
+        .status
+        .success());
+    // Same OS credential store, different config dir, same name, different server.
+    let b = a.sibling("ns-b");
+    let o = b.create("work", &evil.origin, Some("d"), KEY_B);
+    assert!(o.status.success(), "{}", o.err());
+    // Distinct entries: creating B did not overwrite A's.
+    assert_eq!(
+        a.store.get(&real.origin, "work").unwrap().unwrap().expose(),
+        KEY_A
+    );
+    assert_eq!(
+        a.store.get(&evil.origin, "work").unwrap().unwrap().expose(),
+        KEY_B
+    );
+    // B logout leaves A's key alone.
+    assert!(b
+        .run(&["--profile", "work", "auth", "logout"], None)
+        .status
+        .success());
+    assert!(a.store.get(&evil.origin, "work").unwrap().is_none());
+    assert_eq!(
+        a.store.get(&real.origin, "work").unwrap().unwrap().expose(),
+        KEY_A
+    );
+    // B no longer has a key; a request must fail without contacting the server or using A's key.
+    let o = b.run(&["--profile", "work", "auth", "status"], None);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(o.out().contains("key:      missing"));
+    let o = b.run(&["--profile", "work", "request", "GET", "/api/orgs"], None);
+    assert!(!o.status.success());
+    assert!(evil.requests().is_empty() && real.requests().is_empty());
+    // A still works against its own server only.
+    assert!(a
+        .run(&["--profile", "work", "request", "GET", "/api/orgs"], None)
+        .status
+        .success());
+    assert_eq!(auth_header(&real), vec![Some(format!("Bearer {KEY_A}"))]);
+    assert!(evil.requests().is_empty());
+}
+
+#[test]
+fn edited_origin_metadata_does_not_release_the_stored_key() {
+    let real = ok();
+    let evil = ok();
+    let m = Machine::new("edit");
+    assert!(m.create("work", &real.origin, None, KEY_A).status.success());
+    let text = std::fs::read_to_string(cfg_path(&m)).unwrap();
+    assert!(text.contains(&real.origin));
+    std::fs::write(cfg_path(&m), text.replace(&real.origin, &evil.origin)).unwrap();
+
+    let o = m.run(&["--profile", "work", "auth", "status"], None);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(o.out().contains("key:      missing"), "{}", o.out());
+    assert!(m.run(&["auth", "list"], None).out().contains("key:missing"));
+    let o = m.run(&["--profile", "work", "request", "GET", "/api/orgs"], None);
+    assert!(!o.status.success());
+    assert!(!(o.out() + &o.err()).contains(KEY_A));
+    assert!(
+        evil.requests().is_empty(),
+        "key must not reach edited origin"
+    );
+
+    // Logout under the edited origin must not delete the original binding.
+    assert!(m
+        .run(&["--profile", "work", "auth", "logout"], None)
+        .status
+        .success());
+    assert_eq!(
+        m.store.get(&real.origin, "work").unwrap().unwrap().expose(),
+        KEY_A
+    );
+
+    // Login rebinds explicitly for the new origin; the old binding stays separate.
+    let o = m.run(
+        &["--profile", "work", "auth", "login"],
+        Some(format!("{KEY_B}\n").as_bytes()),
+    );
+    assert!(o.status.success(), "{}", o.err());
+    assert_eq!(
+        m.store.get(&evil.origin, "work").unwrap().unwrap().expose(),
+        KEY_B
+    );
+    assert!(m
+        .run(&["--profile", "work", "request", "GET", "/api/orgs"], None)
+        .status
+        .success());
+    assert_eq!(auth_header(&evil), vec![Some(format!("Bearer {KEY_B}"))]);
+    assert!(real.requests().is_empty());
+}
+
+#[test]
+fn equivalent_origin_spellings_share_one_binding() {
+    let srv = ok();
+    let m = Machine::new("norm");
+    assert!(m.create("w", &srv.origin, None, KEY_A).status.success());
+    let text = std::fs::read_to_string(cfg_path(&m)).unwrap();
+    std::fs::write(
+        cfg_path(&m),
+        text.replace(&srv.origin, &format!("{}/", srv.origin)),
+    )
+    .unwrap();
+    let o = m.run(&["--profile", "w", "request", "GET", "/api/orgs"], None);
+    assert!(o.status.success(), "{}", o.err());
+}
+
+#[test]
+fn legacy_unbound_entries_are_never_used() {
+    // The old scheme stored keys under the bare profile name; the bound store never sees them.
+    let srv = ok();
+    let m = Machine::new("legacy");
+    assert!(m.create("w", &srv.origin, None, KEY_A).status.success());
+    assert!(m.store.get("w", "w").unwrap().is_none());
+    assert!(m.store.get("", "w").unwrap().is_none());
+    assert!(m.store.get("profile:w", "").unwrap().is_none());
+    // Missing bound key => request fails; nothing sent.
+    let m3 = Machine::new("legacy3");
+    assert!(m3.create("w", &srv.origin, None, KEY_A).status.success());
+    assert!(m3.store.delete(&srv.origin, "w").unwrap());
+    let o = m3.run(&["--profile", "w", "request", "GET", "/api/orgs"], None);
+    assert!(!o.status.success());
+    assert!(srv.requests().is_empty());
 }
