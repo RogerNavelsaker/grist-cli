@@ -1,0 +1,1639 @@
+{
+  "spec_revision": "37cec9a3d1b0e0cc6af78e068663234eb4f6a1e7",
+  "operations": [
+    {
+      "id": "createDocUnified",
+      "method": "POST",
+      "path": "/docs",
+      "tag": "docs",
+      "summary": "Create a document",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "deleteDoc",
+      "method": "DELETE",
+      "path": "/docs/{docId}",
+      "tag": "docs",
+      "summary": "Delete a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "describeDoc",
+      "method": "GET",
+      "path": "/docs/{docId}",
+      "tag": "docs",
+      "summary": "Describe a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyDoc",
+      "method": "PATCH",
+      "path": "/docs/{docId}",
+      "tag": "docs",
+      "summary": "Modify document metadata (but not its contents)",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listDocAccess",
+      "method": "GET",
+      "path": "/docs/{docId}/access",
+      "tag": "docs",
+      "summary": "List users with access to document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyDocAccess",
+      "method": "PATCH",
+      "path": "/docs/{docId}/access",
+      "tag": "docs",
+      "summary": "Change who has access to document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "applyUserActions",
+      "method": "POST",
+      "path": "/docs/{docId}/apply",
+      "tag": "docs",
+      "summary": "Apply a list of user actions",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "noparse"
+      ],
+      "has_request_body": true
+    },
+    {
+      "id": "assignDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/assign",
+      "tag": "docs",
+      "summary": "Reassign document to appropriate worker",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "group"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "listAttachments",
+      "method": "GET",
+      "path": "/docs/{docId}/attachments",
+      "tag": "attachments",
+      "summary": "List metadata of all attachments in a doc",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "filter",
+        "limit",
+        "sort"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "uploadAttachments",
+      "method": "POST",
+      "path": "/docs/{docId}/attachments",
+      "tag": "attachments",
+      "summary": "Upload attachments to a doc",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "downloadAttachments",
+      "method": "GET",
+      "path": "/docs/{docId}/attachments/archive",
+      "tag": "attachments",
+      "summary": "Download all attachments",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "format"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "uploadMissingAttachments",
+      "method": "POST",
+      "path": "/docs/{docId}/attachments/archive",
+      "tag": "attachments",
+      "summary": "Upload missing attachments",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "removeUnusedAttachments",
+      "method": "POST",
+      "path": "/docs/{docId}/attachments/removeUnused",
+      "tag": "attachments",
+      "summary": "Delete unused attachments from the document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "expiredOnly"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "getDocumentAttachmentStore",
+      "method": "GET",
+      "path": "/docs/{docId}/attachments/store",
+      "tag": "attachments",
+      "summary": "Get external store",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "setDocumentAttachmentStore",
+      "method": "POST",
+      "path": "/docs/{docId}/attachments/store",
+      "tag": "attachments",
+      "summary": "Set external store",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listAttachmentStores",
+      "method": "GET",
+      "path": "/docs/{docId}/attachments/stores",
+      "tag": "attachments",
+      "summary": "List external attachment stores",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "startAttachmentTransfer",
+      "method": "POST",
+      "path": "/docs/{docId}/attachments/transferAll",
+      "tag": "attachments",
+      "summary": "Start transferring attachments",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getAttachmentTransferStatus",
+      "method": "GET",
+      "path": "/docs/{docId}/attachments/transferStatus",
+      "tag": "attachments",
+      "summary": "Get attachment transfer status",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "updateUsedAttachments",
+      "method": "POST",
+      "path": "/docs/{docId}/attachments/updateUsed",
+      "tag": "attachments",
+      "summary": "Update attachment usage tracking",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "verifyAttachmentFiles",
+      "method": "POST",
+      "path": "/docs/{docId}/attachments/verifyFiles",
+      "tag": "attachments",
+      "summary": "Verify attachment file integrity",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getAttachmentMetadata",
+      "method": "GET",
+      "path": "/docs/{docId}/attachments/{attachmentId}",
+      "tag": "attachments",
+      "summary": "Get the metadata for an attachment",
+      "deprecated": false,
+      "path_params": [
+        "attachmentId",
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "downloadAttachment",
+      "method": "GET",
+      "path": "/docs/{docId}/attachments/{attachmentId}/download",
+      "tag": "attachments",
+      "summary": "Download the contents of an attachment",
+      "deprecated": false,
+      "path_params": [
+        "attachmentId",
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "compareVersions",
+      "method": "GET",
+      "path": "/docs/{docId}/compare",
+      "tag": "docs",
+      "summary": "Compare document versions",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "left",
+        "maxRows",
+        "right"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "compareDocuments",
+      "method": "GET",
+      "path": "/docs/{docId}/compare/{docId2}",
+      "tag": "docs",
+      "summary": "Compare two documents",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "docId2"
+      ],
+      "query_params": [
+        "detail",
+        "maxRows"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "copyDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/copy",
+      "tag": "docs",
+      "summary": "Copies a document to a workspace.",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "disableDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/disable",
+      "tag": "docs",
+      "summary": "Disable a document.",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "downloadDoc",
+      "method": "GET",
+      "path": "/docs/{docId}/download",
+      "tag": "docs",
+      "summary": "Content of document, as an Sqlite file",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "nohistory",
+        "template"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "downloadDocCsv",
+      "method": "GET",
+      "path": "/docs/{docId}/download/csv",
+      "tag": "docs",
+      "summary": "Content of table, as a CSV file",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "header",
+        "tableId"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "downloadDocDsv",
+      "method": "GET",
+      "path": "/docs/{docId}/download/dsv",
+      "tag": "docs",
+      "summary": "Content of table, as a DSV file",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "header",
+        "tableId"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "downloadTableSchema",
+      "method": "GET",
+      "path": "/docs/{docId}/download/table-schema",
+      "tag": "docs",
+      "summary": "The schema of a table",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "header",
+        "tableId"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "downloadDocTsv",
+      "method": "GET",
+      "path": "/docs/{docId}/download/tsv",
+      "tag": "docs",
+      "summary": "Content of table, as a TSV file",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "header",
+        "tableId"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "downloadDocXlsx",
+      "method": "GET",
+      "path": "/docs/{docId}/download/xlsx",
+      "tag": "docs",
+      "summary": "Content of document, as an Excel file",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "header",
+        "tableId"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "enableDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/enable",
+      "tag": "docs",
+      "summary": "Enable a document.",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "flushDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/flush",
+      "tag": "docs",
+      "summary": "Flush document to storage",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "forceReload",
+      "method": "POST",
+      "path": "/docs/{docId}/force-reload",
+      "tag": "docs",
+      "summary": "Reload a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "forkDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/fork",
+      "tag": "docs",
+      "summary": "Fork a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getFormData",
+      "method": "GET",
+      "path": "/docs/{docId}/forms/{viewSectionId}",
+      "tag": "forms",
+      "summary": "Get form view data",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "viewSectionId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "moveDoc",
+      "method": "PATCH",
+      "path": "/docs/{docId}/move",
+      "tag": "docs",
+      "summary": "Move document to another workspace.",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "pinDoc",
+      "method": "PATCH",
+      "path": "/docs/{docId}/pin",
+      "tag": "docs",
+      "summary": "Pin a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "listProposals",
+      "method": "GET",
+      "path": "/docs/{docId}/proposals",
+      "tag": "docs",
+      "summary": "List change proposals",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "outgoing"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "applyProposal",
+      "method": "POST",
+      "path": "/docs/{docId}/proposals/{proposalId}/apply",
+      "tag": "docs",
+      "summary": "Apply a change proposal",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "proposalId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "createProposal",
+      "method": "POST",
+      "path": "/docs/{docId}/propose",
+      "tag": "docs",
+      "summary": "Create a change proposal",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "recoverDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/recover",
+      "tag": "docs",
+      "summary": "Set recovery mode for a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "removeDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/remove",
+      "tag": "docs",
+      "summary": "Move document to trash",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "permanent"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "replaceDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/replace",
+      "tag": "docs",
+      "summary": "Replace document content",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listSnapshots",
+      "method": "GET",
+      "path": "/docs/{docId}/snapshots",
+      "tag": "docs",
+      "summary": "List document snapshots",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "raw"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "removeSnapshots",
+      "method": "POST",
+      "path": "/docs/{docId}/snapshots/remove",
+      "tag": "docs",
+      "summary": "Remove document snapshots",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "runSqlGet",
+      "method": "GET",
+      "path": "/docs/{docId}/sql",
+      "tag": "sql",
+      "summary": "Run an SQL query against a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "q"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "runSql",
+      "method": "POST",
+      "path": "/docs/{docId}/sql",
+      "tag": "sql",
+      "summary": "Run an SQL query against a document, with options or parameters",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "getStates",
+      "method": "GET",
+      "path": "/docs/{docId}/states",
+      "tag": "docs",
+      "summary": "Get document action history states",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "deleteActions",
+      "method": "POST",
+      "path": "/docs/{docId}/states/remove",
+      "tag": "docs",
+      "summary": "Truncate the document's action history",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listTables",
+      "method": "GET",
+      "path": "/docs/{docId}/tables",
+      "tag": "tables",
+      "summary": "List tables in a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [
+        "expand"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyTables",
+      "method": "PATCH",
+      "path": "/docs/{docId}/tables",
+      "tag": "tables",
+      "summary": "Modify tables of a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "addTables",
+      "method": "POST",
+      "path": "/docs/{docId}/tables",
+      "tag": "tables",
+      "summary": "Add tables to a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listColumns",
+      "method": "GET",
+      "path": "/docs/{docId}/tables/{tableId}/columns",
+      "tag": "columns",
+      "summary": "List columns in a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "hidden"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyColumns",
+      "method": "PATCH",
+      "path": "/docs/{docId}/tables/{tableId}/columns",
+      "tag": "columns",
+      "summary": "Modify columns of a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "addColumns",
+      "method": "POST",
+      "path": "/docs/{docId}/tables/{tableId}/columns",
+      "tag": "columns",
+      "summary": "Add columns to a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "replaceColumns",
+      "method": "PUT",
+      "path": "/docs/{docId}/tables/{tableId}/columns",
+      "tag": "columns",
+      "summary": "Add or update columns of a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "noadd",
+        "noupdate",
+        "replaceall"
+      ],
+      "has_request_body": true
+    },
+    {
+      "id": "deleteColumn",
+      "method": "DELETE",
+      "path": "/docs/{docId}/tables/{tableId}/columns/{colId}",
+      "tag": "columns",
+      "summary": "Delete a column of a table",
+      "deprecated": false,
+      "path_params": [
+        "colId",
+        "docId",
+        "tableId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getTableData",
+      "method": "GET",
+      "path": "/docs/{docId}/tables/{tableId}/data",
+      "tag": "data",
+      "summary": "Fetch data from a table",
+      "deprecated": true,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "cellFormat",
+        "filter",
+        "limit",
+        "sort"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyRows",
+      "method": "PATCH",
+      "path": "/docs/{docId}/tables/{tableId}/data",
+      "tag": "data",
+      "summary": "Modify rows of a table",
+      "deprecated": true,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "noparse"
+      ],
+      "has_request_body": true
+    },
+    {
+      "id": "addRows",
+      "method": "POST",
+      "path": "/docs/{docId}/tables/{tableId}/data",
+      "tag": "data",
+      "summary": "Add rows to a table",
+      "deprecated": true,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "noparse"
+      ],
+      "has_request_body": true
+    },
+    {
+      "id": "deleteRows",
+      "method": "POST",
+      "path": "/docs/{docId}/tables/{tableId}/data/delete",
+      "tag": "data",
+      "summary": "Delete rows of a table",
+      "deprecated": true,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listRecords",
+      "method": "GET",
+      "path": "/docs/{docId}/tables/{tableId}/records",
+      "tag": "records",
+      "summary": "Fetch records from a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "cellFormat",
+        "filter",
+        "hidden",
+        "limit",
+        "sort"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyRecords",
+      "method": "PATCH",
+      "path": "/docs/{docId}/tables/{tableId}/records",
+      "tag": "records",
+      "summary": "Modify records of a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "noparse"
+      ],
+      "has_request_body": true
+    },
+    {
+      "id": "addRecords",
+      "method": "POST",
+      "path": "/docs/{docId}/tables/{tableId}/records",
+      "tag": "records",
+      "summary": "Add records to a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "noparse"
+      ],
+      "has_request_body": true
+    },
+    {
+      "id": "replaceRecords",
+      "method": "PUT",
+      "path": "/docs/{docId}/tables/{tableId}/records",
+      "tag": "records",
+      "summary": "Add or update records of a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [
+        "allow_empty_require",
+        "noadd",
+        "noparse",
+        "noupdate",
+        "onmany"
+      ],
+      "has_request_body": true
+    },
+    {
+      "id": "deleteRecords",
+      "method": "POST",
+      "path": "/docs/{docId}/tables/{tableId}/records/delete",
+      "tag": "records",
+      "summary": "Delete records of a table",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "tableId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "getTimingStatus",
+      "method": "GET",
+      "path": "/docs/{docId}/timing",
+      "tag": "docs",
+      "summary": "Get formula timing status",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "startTiming",
+      "method": "POST",
+      "path": "/docs/{docId}/timing/start",
+      "tag": "docs",
+      "summary": "Start formula timing",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "stopTiming",
+      "method": "POST",
+      "path": "/docs/{docId}/timing/stop",
+      "tag": "docs",
+      "summary": "Stop formula timing",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "unpinDoc",
+      "method": "PATCH",
+      "path": "/docs/{docId}/unpin",
+      "tag": "docs",
+      "summary": "Unpin a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "unremoveDoc",
+      "method": "POST",
+      "path": "/docs/{docId}/unremove",
+      "tag": "docs",
+      "summary": "Restore document from trash",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getUsersForViewAs",
+      "method": "GET",
+      "path": "/docs/{docId}/usersForViewAs",
+      "tag": "docs",
+      "summary": "Get users for 'View As' feature",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "listWebhooks",
+      "method": "GET",
+      "path": "/docs/{docId}/webhooks",
+      "tag": "webhooks",
+      "summary": "Webhooks associated with a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "createWebhooks",
+      "method": "POST",
+      "path": "/docs/{docId}/webhooks",
+      "tag": "webhooks",
+      "summary": "Create new webhooks for a document",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "clearWebhookQueue",
+      "method": "DELETE",
+      "path": "/docs/{docId}/webhooks/queue",
+      "tag": "webhooks",
+      "summary": "Empty a document's queue of undelivered payloads",
+      "deprecated": false,
+      "path_params": [
+        "docId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "clearWebhookQueueForWebhook",
+      "method": "DELETE",
+      "path": "/docs/{docId}/webhooks/queue/{webhookId}",
+      "tag": "webhooks",
+      "summary": "Clear queue for a specific webhook",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "webhookId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "deleteWebhook",
+      "method": "DELETE",
+      "path": "/docs/{docId}/webhooks/{webhookId}",
+      "tag": "webhooks",
+      "summary": "Remove a webhook",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "webhookId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyWebhook",
+      "method": "PATCH",
+      "path": "/docs/{docId}/webhooks/{webhookId}",
+      "tag": "webhooks",
+      "summary": "Modify a webhook",
+      "deprecated": false,
+      "path_params": [
+        "docId",
+        "webhookId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listOrgs",
+      "method": "GET",
+      "path": "/orgs",
+      "tag": "orgs",
+      "summary": "List the orgs you have access to",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "describeOrg",
+      "method": "GET",
+      "path": "/orgs/{orgId}",
+      "tag": "orgs",
+      "summary": "Describe an org",
+      "deprecated": false,
+      "path_params": [
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyOrg",
+      "method": "PATCH",
+      "path": "/orgs/{orgId}",
+      "tag": "orgs",
+      "summary": "Modify an org",
+      "deprecated": false,
+      "path_params": [
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listOrgAccess",
+      "method": "GET",
+      "path": "/orgs/{orgId}/access",
+      "tag": "orgs",
+      "summary": "List users with access to org",
+      "deprecated": false,
+      "path_params": [
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyOrgAccess",
+      "method": "PATCH",
+      "path": "/orgs/{orgId}/access",
+      "tag": "orgs",
+      "summary": "Change who has access to org",
+      "deprecated": false,
+      "path_params": [
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "getOrgUsage",
+      "method": "GET",
+      "path": "/orgs/{orgId}/usage",
+      "tag": "orgs",
+      "summary": "Get organization usage summary",
+      "deprecated": false,
+      "path_params": [
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "listWorkspaces",
+      "method": "GET",
+      "path": "/orgs/{orgId}/workspaces",
+      "tag": "workspaces",
+      "summary": "List workspaces and documents within an org",
+      "deprecated": false,
+      "path_params": [
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "createWorkspace",
+      "method": "POST",
+      "path": "/orgs/{orgId}/workspaces",
+      "tag": "workspaces",
+      "summary": "Create an empty workspace",
+      "deprecated": false,
+      "path_params": [
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "deleteOrg",
+      "method": "DELETE",
+      "path": "/orgs/{orgId}/{name}",
+      "tag": "orgs",
+      "summary": "Delete an org",
+      "deprecated": false,
+      "path_params": [
+        "name",
+        "orgId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "deleteApiKey",
+      "method": "DELETE",
+      "path": "/profile/apikey",
+      "tag": "profile",
+      "summary": "Delete user's API key",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getApiKey",
+      "method": "GET",
+      "path": "/profile/apikey",
+      "tag": "profile",
+      "summary": "Get user's API key",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "createApiKey",
+      "method": "POST",
+      "path": "/profile/apikey",
+      "tag": "profile",
+      "summary": "Create or regenerate API key",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "getProfile",
+      "method": "GET",
+      "path": "/profile/user",
+      "tag": "profile",
+      "summary": "Get current user's profile",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "updateUserLocale",
+      "method": "POST",
+      "path": "/profile/user/locale",
+      "tag": "profile",
+      "summary": "Update user's locale",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "updateUserName",
+      "method": "POST",
+      "path": "/profile/user/name",
+      "tag": "profile",
+      "summary": "Update user's name",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listServiceAccounts",
+      "method": "GET",
+      "path": "/service-accounts",
+      "tag": "service accounts",
+      "summary": "Get all your service accounts",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "createServiceAccount",
+      "method": "POST",
+      "path": "/service-accounts",
+      "tag": "service accounts",
+      "summary": "Create a service account",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "deleteServiceAccount",
+      "method": "DELETE",
+      "path": "/service-accounts/{saId}",
+      "tag": "service accounts",
+      "summary": "Delete a service account",
+      "deprecated": false,
+      "path_params": [
+        "saId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getServiceAccount",
+      "method": "GET",
+      "path": "/service-accounts/{saId}",
+      "tag": "service accounts",
+      "summary": "Get a service account's details",
+      "deprecated": false,
+      "path_params": [
+        "saId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyServiceAccount",
+      "method": "PATCH",
+      "path": "/service-accounts/{saId}",
+      "tag": "service accounts",
+      "summary": "Modify a service account",
+      "deprecated": false,
+      "path_params": [
+        "saId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "deleteServiceAccountApiKey",
+      "method": "DELETE",
+      "path": "/service-accounts/{saId}/apikey",
+      "tag": "service accounts",
+      "summary": "Delete a service account's api key",
+      "deprecated": false,
+      "path_params": [
+        "saId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "regenerateServiceAccountApiKey",
+      "method": "POST",
+      "path": "/service-accounts/{saId}/apikey",
+      "tag": "service accounts",
+      "summary": "Generate a new service account's api key",
+      "deprecated": false,
+      "path_params": [
+        "saId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getActiveSession",
+      "method": "GET",
+      "path": "/session/access/active",
+      "tag": "session",
+      "summary": "Get active session information",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "setActiveUser",
+      "method": "POST",
+      "path": "/session/access/active",
+      "tag": "session",
+      "summary": "Set active user for organization",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "getAllSessions",
+      "method": "GET",
+      "path": "/session/access/all",
+      "tag": "session",
+      "summary": "Get all session users and organizations",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "listTemplates",
+      "method": "GET",
+      "path": "/templates",
+      "tag": "templates",
+      "summary": "List available templates",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "getTemplate",
+      "method": "GET",
+      "path": "/templates/{templateId}",
+      "tag": "templates",
+      "summary": "Get template details",
+      "deprecated": false,
+      "path_params": [
+        "templateId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "deleteUser",
+      "method": "DELETE",
+      "path": "/users/{userId}",
+      "tag": "users",
+      "summary": "Delete a user from Grist",
+      "deprecated": false,
+      "path_params": [
+        "userId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "disableUser",
+      "method": "POST",
+      "path": "/users/{userId}/disable",
+      "tag": "users",
+      "summary": "Disable a user",
+      "deprecated": false,
+      "path_params": [
+        "userId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "enableUser",
+      "method": "POST",
+      "path": "/users/{userId}/enable",
+      "tag": "users",
+      "summary": "Enable a user",
+      "deprecated": false,
+      "path_params": [
+        "userId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "listWidgets",
+      "method": "GET",
+      "path": "/widgets",
+      "tag": "widgets",
+      "summary": "List available custom widgets",
+      "deprecated": false,
+      "path_params": [],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "deleteWorkspace",
+      "method": "DELETE",
+      "path": "/workspaces/{workspaceId}",
+      "tag": "workspaces",
+      "summary": "Delete a workspace",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "describeWorkspace",
+      "method": "GET",
+      "path": "/workspaces/{workspaceId}",
+      "tag": "workspaces",
+      "summary": "Describe a workspace",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyWorkspace",
+      "method": "PATCH",
+      "path": "/workspaces/{workspaceId}",
+      "tag": "workspaces",
+      "summary": "Modify a workspace",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "listWorkspaceAccess",
+      "method": "GET",
+      "path": "/workspaces/{workspaceId}/access",
+      "tag": "workspaces",
+      "summary": "List users with access to workspace",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    },
+    {
+      "id": "modifyWorkspaceAccess",
+      "method": "PATCH",
+      "path": "/workspaces/{workspaceId}/access",
+      "tag": "workspaces",
+      "summary": "Change who has access to workspace",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "createDoc",
+      "method": "POST",
+      "path": "/workspaces/{workspaceId}/docs",
+      "tag": "docs",
+      "summary": "Create an empty document",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "importDoc",
+      "method": "POST",
+      "path": "/workspaces/{workspaceId}/import",
+      "tag": "docs",
+      "summary": "Import an existing document",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": true
+    },
+    {
+      "id": "removeWorkspace",
+      "method": "POST",
+      "path": "/workspaces/{workspaceId}/remove",
+      "tag": "workspaces",
+      "summary": "Move workspace to trash",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [
+        "permanent"
+      ],
+      "has_request_body": false
+    },
+    {
+      "id": "unremoveWorkspace",
+      "method": "POST",
+      "path": "/workspaces/{workspaceId}/unremove",
+      "tag": "workspaces",
+      "summary": "Restore workspace from trash",
+      "deprecated": false,
+      "path_params": [
+        "workspaceId"
+      ],
+      "query_params": [],
+      "has_request_body": false
+    }
+  ]
+}
