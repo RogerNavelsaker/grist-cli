@@ -52,7 +52,7 @@ pub fn parse_origin(s: &str) -> Result<Url, Error> {
     Ok(u)
 }
 
-fn is_loopback(u: &Url) -> bool {
+pub fn is_loopback(u: &Url) -> bool {
     match u.host() {
         Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),

@@ -1,24 +1,17 @@
 mod common;
 
-use common::{Mock, Reply};
-use std::io::Write;
-use std::process::{Command, Output, Stdio};
+use common::{Machine, Mock, Output, Reply};
 
+/// Run against `origin` through a fresh profile `t` holding key `test-token`.
 fn grist(origin: &str, args: &[&str], stdin: Option<&[u8]>) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_grist"));
-    cmd.args(args)
-        .env("GRIST_BASE_URL", origin)
-        .env("GRIST_API_KEY", "test-token")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = cmd.spawn().unwrap();
-    let mut si = child.stdin.take().unwrap();
-    if let Some(b) = stdin {
-        si.write_all(b).unwrap();
+    let m = Machine::new("cli");
+    let o = m.create("t", origin, None, "test-token");
+    if !o.status.success() {
+        return o;
     }
-    drop(si);
-    child.wait_with_output().unwrap()
+    let mut full = vec!["--profile", "t"];
+    full.extend_from_slice(args);
+    m.run(&full, stdin)
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {
@@ -28,7 +21,7 @@ fn tmp(name: &str) -> std::path::PathBuf {
 }
 
 fn stderr(o: &Output) -> String {
-    String::from_utf8_lossy(&o.stderr).into_owned()
+    o.err()
 }
 
 #[test]
@@ -241,33 +234,33 @@ fn cli_refuses_cross_origin_redirect() {
 #[test]
 fn describe_and_list_still_work_and_mention_call() {
     let o = grist(
-        "http://unused",
+        "http://127.0.0.1:1",
         &["api", "describe", "downloadDocCsv"],
         None,
     );
     let s = String::from_utf8_lossy(&o.stdout).into_owned();
     assert!(
-        s.contains("required qry: tableId") && s.contains("grist api call downloadDocCsv"),
+        s.contains("required qry: tableId") && s.contains("api call downloadDocCsv"),
         "{s}"
     );
     let o = grist(
-        "http://unused",
+        "http://127.0.0.1:1",
         &["api", "describe", "addRecords", "--json"],
         None,
     );
     assert!(String::from_utf8_lossy(&o.stdout).contains("\"request_content_types\""));
     assert_eq!(
-        grist("http://unused", &["api", "describe", "zzz"], None)
+        grist("http://127.0.0.1:1", &["api", "describe", "zzz"], None)
             .status
             .code(),
         Some(2)
     );
     let o = grist(
-        "http://unused",
+        "http://127.0.0.1:1",
         &["api", "list", "--tag", "docs", "--json"],
         None,
     );
     assert!(o.status.success());
-    let o = grist("http://unused", &["api", "list"], None);
+    let o = grist("http://127.0.0.1:1", &["api", "list"], None);
     assert_eq!(String::from_utf8_lossy(&o.stdout).lines().count(), 120);
 }
