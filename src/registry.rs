@@ -20,8 +20,16 @@ pub struct Operation {
     pub path_params: Vec<String>,
     pub query_params: Vec<String>,
     pub has_request_body: bool,
+    pub request_body_required: bool,
+    pub request_content_types: Vec<String>,
+    pub required_query_params: Vec<String>,
+    pub header_params: Vec<String>,
 }
 
 pub fn load() -> Registry {
     serde_json::from_str(RAW).expect("embedded registry/operations.json is invalid")
+}
+
+pub fn find<'a>(reg: &'a Registry, id: &str) -> Option<&'a Operation> {
+    reg.operations.iter().find(|o| o.id == id)
 }

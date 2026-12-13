@@ -10,7 +10,14 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json",
+        "multipart/form-data"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteDoc",
@@ -23,7 +30,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "describeDoc",
@@ -36,7 +47,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyDoc",
@@ -49,7 +64,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listDocAccess",
@@ -62,7 +83,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyDocAccess",
@@ -75,7 +100,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "applyUserActions",
@@ -90,7 +121,13 @@
       "query_params": [
         "noparse"
       ],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "assignDoc",
@@ -105,7 +142,11 @@
       "query_params": [
         "group"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listAttachments",
@@ -122,7 +163,14 @@
         "limit",
         "sort"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": [
+        "X-Limit",
+        "X-Sort"
+      ]
     },
     {
       "id": "uploadAttachments",
@@ -135,7 +183,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "multipart/form-data"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "downloadAttachments",
@@ -150,7 +204,11 @@
       "query_params": [
         "format"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "uploadMissingAttachments",
@@ -163,7 +221,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "multipart/form-data"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "removeUnusedAttachments",
@@ -178,7 +242,11 @@
       "query_params": [
         "expiredOnly"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getDocumentAttachmentStore",
@@ -191,7 +259,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "setDocumentAttachmentStore",
@@ -204,7 +276,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listAttachmentStores",
@@ -217,7 +295,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "startAttachmentTransfer",
@@ -230,7 +312,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getAttachmentTransferStatus",
@@ -243,7 +329,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "updateUsedAttachments",
@@ -256,7 +346,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "verifyAttachmentFiles",
@@ -269,7 +363,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getAttachmentMetadata",
@@ -283,7 +381,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "downloadAttachment",
@@ -297,7 +399,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "compareVersions",
@@ -314,7 +420,11 @@
         "maxRows",
         "right"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "compareDocuments",
@@ -331,7 +441,11 @@
         "detail",
         "maxRows"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "copyDoc",
@@ -344,7 +458,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "disableDoc",
@@ -357,7 +477,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "downloadDoc",
@@ -373,7 +497,11 @@
         "nohistory",
         "template"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "downloadDocCsv",
@@ -389,7 +517,13 @@
         "header",
         "tableId"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [
+        "tableId"
+      ],
+      "header_params": []
     },
     {
       "id": "downloadDocDsv",
@@ -405,7 +539,13 @@
         "header",
         "tableId"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [
+        "tableId"
+      ],
+      "header_params": []
     },
     {
       "id": "downloadTableSchema",
@@ -421,7 +561,13 @@
         "header",
         "tableId"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [
+        "tableId"
+      ],
+      "header_params": []
     },
     {
       "id": "downloadDocTsv",
@@ -437,7 +583,13 @@
         "header",
         "tableId"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [
+        "tableId"
+      ],
+      "header_params": []
     },
     {
       "id": "downloadDocXlsx",
@@ -453,7 +605,11 @@
         "header",
         "tableId"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "enableDoc",
@@ -466,7 +622,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "flushDoc",
@@ -479,7 +639,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "forceReload",
@@ -492,7 +656,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "forkDoc",
@@ -505,7 +673,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getFormData",
@@ -519,7 +691,11 @@
         "viewSectionId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "moveDoc",
@@ -532,7 +708,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "pinDoc",
@@ -545,7 +727,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listProposals",
@@ -560,7 +746,11 @@
       "query_params": [
         "outgoing"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "applyProposal",
@@ -574,7 +764,11 @@
         "proposalId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "createProposal",
@@ -587,7 +781,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "recoverDoc",
@@ -600,7 +800,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "removeDoc",
@@ -615,7 +821,11 @@
       "query_params": [
         "permanent"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "replaceDoc",
@@ -628,7 +838,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listSnapshots",
@@ -643,7 +859,11 @@
       "query_params": [
         "raw"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "removeSnapshots",
@@ -656,7 +876,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "runSqlGet",
@@ -671,7 +897,11 @@
       "query_params": [
         "q"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "runSql",
@@ -684,7 +914,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getStates",
@@ -697,7 +933,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteActions",
@@ -710,7 +950,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listTables",
@@ -725,7 +971,11 @@
       "query_params": [
         "expand"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyTables",
@@ -738,7 +988,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "addTables",
@@ -751,7 +1007,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listColumns",
@@ -767,7 +1029,11 @@
       "query_params": [
         "hidden"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyColumns",
@@ -781,7 +1047,13 @@
         "tableId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "addColumns",
@@ -795,7 +1067,13 @@
         "tableId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "replaceColumns",
@@ -813,7 +1091,13 @@
         "noupdate",
         "replaceall"
       ],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteColumn",
@@ -828,7 +1112,11 @@
         "tableId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getTableData",
@@ -847,7 +1135,14 @@
         "limit",
         "sort"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": [
+        "X-Limit",
+        "X-Sort"
+      ]
     },
     {
       "id": "modifyRows",
@@ -863,7 +1158,13 @@
       "query_params": [
         "noparse"
       ],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "addRows",
@@ -879,7 +1180,13 @@
       "query_params": [
         "noparse"
       ],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteRows",
@@ -893,7 +1200,13 @@
         "tableId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listRecords",
@@ -913,7 +1226,14 @@
         "limit",
         "sort"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": [
+        "X-Limit",
+        "X-Sort"
+      ]
     },
     {
       "id": "modifyRecords",
@@ -929,7 +1249,13 @@
       "query_params": [
         "noparse"
       ],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "addRecords",
@@ -945,7 +1271,13 @@
       "query_params": [
         "noparse"
       ],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "replaceRecords",
@@ -965,7 +1297,13 @@
         "noupdate",
         "onmany"
       ],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteRecords",
@@ -979,7 +1317,13 @@
         "tableId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getTimingStatus",
@@ -992,7 +1336,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "startTiming",
@@ -1005,7 +1353,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "stopTiming",
@@ -1018,7 +1370,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "unpinDoc",
@@ -1031,7 +1387,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "unremoveDoc",
@@ -1044,7 +1404,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getUsersForViewAs",
@@ -1057,7 +1421,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listWebhooks",
@@ -1070,7 +1438,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "createWebhooks",
@@ -1083,7 +1455,13 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "clearWebhookQueue",
@@ -1096,7 +1474,11 @@
         "docId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "clearWebhookQueueForWebhook",
@@ -1110,7 +1492,11 @@
         "webhookId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteWebhook",
@@ -1124,7 +1510,11 @@
         "webhookId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyWebhook",
@@ -1138,7 +1528,13 @@
         "webhookId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listOrgs",
@@ -1149,7 +1545,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "describeOrg",
@@ -1162,7 +1562,11 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyOrg",
@@ -1175,7 +1579,13 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listOrgAccess",
@@ -1188,7 +1598,11 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyOrgAccess",
@@ -1201,7 +1615,13 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getOrgUsage",
@@ -1214,7 +1634,11 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listWorkspaces",
@@ -1227,7 +1651,11 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "createWorkspace",
@@ -1240,7 +1668,13 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteOrg",
@@ -1254,7 +1688,11 @@
         "orgId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteApiKey",
@@ -1265,7 +1703,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getApiKey",
@@ -1276,7 +1718,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "createApiKey",
@@ -1287,7 +1733,13 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getProfile",
@@ -1298,7 +1750,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "updateUserLocale",
@@ -1309,7 +1765,13 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "updateUserName",
@@ -1320,7 +1782,13 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listServiceAccounts",
@@ -1331,7 +1799,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "createServiceAccount",
@@ -1342,7 +1814,13 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteServiceAccount",
@@ -1355,7 +1833,11 @@
         "saId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getServiceAccount",
@@ -1368,7 +1850,11 @@
         "saId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyServiceAccount",
@@ -1381,7 +1867,13 @@
         "saId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteServiceAccountApiKey",
@@ -1394,7 +1886,11 @@
         "saId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "regenerateServiceAccountApiKey",
@@ -1407,7 +1903,11 @@
         "saId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getActiveSession",
@@ -1418,7 +1918,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "setActiveUser",
@@ -1429,7 +1933,13 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getAllSessions",
@@ -1440,7 +1950,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listTemplates",
@@ -1451,7 +1965,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "getTemplate",
@@ -1464,7 +1982,11 @@
         "templateId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteUser",
@@ -1477,7 +1999,13 @@
         "userId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": false,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "disableUser",
@@ -1490,7 +2018,11 @@
         "userId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "enableUser",
@@ -1503,7 +2035,11 @@
         "userId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listWidgets",
@@ -1514,7 +2050,11 @@
       "deprecated": false,
       "path_params": [],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "deleteWorkspace",
@@ -1527,7 +2067,11 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "describeWorkspace",
@@ -1540,7 +2084,11 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyWorkspace",
@@ -1553,7 +2101,13 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "listWorkspaceAccess",
@@ -1566,7 +2120,11 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "modifyWorkspaceAccess",
@@ -1579,7 +2137,13 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "createDoc",
@@ -1592,7 +2156,13 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "application/json"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "importDoc",
@@ -1605,7 +2175,13 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": true
+      "has_request_body": true,
+      "request_body_required": true,
+      "request_content_types": [
+        "multipart/form-data"
+      ],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "removeWorkspace",
@@ -1620,7 +2196,11 @@
       "query_params": [
         "permanent"
       ],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     },
     {
       "id": "unremoveWorkspace",
@@ -1633,7 +2213,11 @@
         "workspaceId"
       ],
       "query_params": [],
-      "has_request_body": false
+      "has_request_body": false,
+      "request_body_required": false,
+      "request_content_types": [],
+      "required_query_params": [],
+      "header_params": []
     }
   ]
 }
