@@ -3,6 +3,7 @@ pub mod credstore;
 pub mod mcp;
 pub mod oauth;
 pub mod profile;
+pub mod refresh;
 pub mod registry;
 pub mod request;
 pub mod transport;

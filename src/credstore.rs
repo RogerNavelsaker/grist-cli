@@ -37,6 +37,9 @@ pub enum Kind {
     ApiKey,
     OAuthToken,
     OAuthClient,
+    /// Refresh token (JSON blob bound to issuer and client id). Present only after an
+    /// explicit `--offline-access` opt-in.
+    OAuthRefresh,
 }
 
 pub trait CredentialStore {
@@ -72,6 +75,7 @@ fn account(kind: Kind, origin: &str, profile: &str) -> String {
         Kind::ApiKey => format!("v2|{origin}|{profile}"),
         Kind::OAuthToken => format!("v2|oauth|{origin}|{profile}"),
         Kind::OAuthClient => format!("v2|oauth-client|{origin}|{profile}"),
+        Kind::OAuthRefresh => format!("v2|oauth-refresh|{origin}|{profile}"),
     }
 }
 

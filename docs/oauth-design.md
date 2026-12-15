@@ -1,6 +1,6 @@
 # OAuth design (design only; no OAuth runtime code)
 
-Status: the self-hosted subset is implemented in milestone 4 (see README, "OAuth profiles"): `auth create --auth oauth`, pre-registered client, exact loopback redirect, PKCE S256 + state, issuer == resource origin, no refresh/revocation/DCR, loopback-mock tested only. Everything else below remains a proposal; live OAuth is unverified. Deviations from the proposal: the mode is chosen at `auth create` (no global `--auth`), the keyring account for tokens is `v2|oauth|origin|profile` as proposed plus `v2|oauth-client|origin|profile` for a client secret, and no refresh token is stored.
+Status: the self-hosted subset is implemented in milestone 4 (see README, "OAuth profiles"): `auth create --auth oauth`, pre-registered client, exact loopback redirect, PKCE S256 + state, issuer == resource origin, opt-in refresh (`--offline-access`, see README "Refresh"), no revocation/DCR, loopback-mock tested only. Everything else below remains a proposal; live OAuth is unverified. Deviations from the proposal: the mode is chosen at `auth create` (no global `--auth`), the keyring account for tokens is `v2|oauth|origin|profile` as proposed plus `v2|oauth-client|origin|profile` for a client secret, and the refresh token is stored only with the explicit `--offline-access` opt-in, under `v2|oauth-refresh|origin|profile`, with issuer and client id recorded in the blob. Refresh is attempted before a request (never as a replay after a 401).
 
 ## Evidence base
 
