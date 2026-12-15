@@ -62,6 +62,14 @@ enum Command {
         #[command(subcommand)]
         action: AuthAction,
     },
+    /// Bridge MCP over stdio to the profile's Streamable HTTP MCP endpoint (OAuth profiles only).
+    /// Targets the document from --doc or the profile default; --site targets the site-wide
+    /// endpoint /api/mcp instead and cannot be combined with --doc.
+    Mcp {
+        /// Use the site-wide endpoint (/api/mcp) instead of a document endpoint
+        #[arg(long)]
+        site: bool,
+    },
     /// Send `METHOD /api/...` to the profile's origin
     Request {
         method: String,
@@ -781,6 +789,7 @@ pub fn run(args: Vec<std::ffi::OsString>, c: &mut Ctx) -> Code {
                 Err(e) => fail(c, CREDENTIALS, e),
             }
         }
+        Command::Mcp { site } => run_mcp(c, &cli.profile, &cli.doc, site),
         Command::Api { action } => run_api(c, &reg, &cli.profile, &cli.doc, action),
     }
 }
@@ -866,5 +875,79 @@ fn run_api(
                 0
             }
         },
+    }
+}
+
+/// MCP endpoint: `/api/mcp` (site) or `/api/docs/{doc}/mcp`. Never falls back between them.
+fn mcp_endpoint(
+    origin: &url::Url,
+    sess: &Session,
+    doc_flag: &Option<String>,
+    site: bool,
+) -> Result<url::Url, String> {
+    let mut u = origin.clone();
+    let segs: Vec<&str> = match (site, doc_flag.as_ref().or(sess.profile.doc.as_ref())) {
+        (true, _) if doc_flag.is_some() => {
+            return Err("--site and --doc are mutually exclusive".into())
+        }
+        (true, _) => vec!["api", "mcp"],
+        (false, Some(d)) => {
+            profile::validate_doc(d)?;
+            vec!["api", "docs", d.as_str(), "mcp"]
+        }
+        (false, None) => {
+            return Err(format!(
+                "`mcp` needs a document: pass --doc ID, set a default doc on profile `{}`, or pass --site",
+                sess.name
+            ))
+        }
+    };
+    u.path_segments_mut()
+        .map_err(|()| "base URL cannot hold a path".to_string())?
+        .clear()
+        .extend(segs);
+    Ok(u)
+}
+
+fn run_mcp(
+    c: &mut Ctx,
+    profile_flag: &Option<String>,
+    doc_flag: &Option<String>,
+    site: bool,
+) -> Code {
+    if site && doc_flag.is_some() {
+        return usage(c, "--site and --doc are mutually exclusive");
+    }
+    let sess = match require_profile(profile_flag).and_then(|n| open_session(c, n)) {
+        Ok(s) => s,
+        Err(e) => return fail(c, CREDENTIALS, e),
+    };
+    if sess.profile.auth != AuthMode::Oauth {
+        return fail(
+            c,
+            CREDENTIALS,
+            format!(
+                "`mcp` requires an OAuth profile; `{}` uses an API key, which is never sent to the MCP endpoint",
+                sess.name
+            ),
+        );
+    }
+    let endpoint = match transport::parse_origin(&sess.profile.base_url)
+        .map_err(|e| e.to_string())
+        .and_then(|o| mcp_endpoint(&o, &sess, doc_flag, site))
+    {
+        Ok(u) => u,
+        Err(e) => return usage(c, e),
+    };
+    let _ = writeln!(c.err, "mcp: bridging stdio to {endpoint}");
+    let bridge = crate::mcp::Bridge {
+        endpoint: &endpoint,
+        token: sess.key.expose(),
+    };
+    let mut input = std::io::BufReader::new(&mut *c.stdin);
+    match bridge.run(&mut input, c.out, c.err, &|t| sess.key.redact(t)) {
+        crate::mcp::Outcome::Eof => 0,
+        crate::mcp::Outcome::Unauthorized => CREDENTIALS,
+        crate::mcp::Outcome::Io => TRANSPORT,
     }
 }

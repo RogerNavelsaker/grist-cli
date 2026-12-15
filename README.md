@@ -31,6 +31,15 @@ API-key mode is the default and unchanged. OAuth is a per-profile mode chosen at
 - `auth status`/`list` show `key:stored|expired|missing|unavailable` for OAuth profiles. `auth logout` deletes the token locally (`--purge` also the client secret).
 - **Not implemented (follow-up):** dynamic client registration, public-client registration (a login without a secret sends `token_endpoint_auth_method=none`; whether a given server accepts that is unverified), refresh tokens (none requested or kept; an expired token requires `auth login`), server-side revocation (logout is local only; the token expires on its own), hosted `getgrist.com` (issuer `login.getgrist.com` differs from the REST origin, so it is refused), automatic browser launch, `--auth` as a global override or switching a profile's mode. Live OAuth against a real Grist server is **not verified**; tests use loopback mocks.
 
+### MCP bridge (`grist mcp`, OAuth profiles only; loopback-mock tested only)
+`grist --profile NAME [--doc ID | --site] mcp` bridges stdio to a Streamable HTTP MCP endpoint, so an MCP client can spawn it as a stdio server.
+- Scope: `--doc ID` (or the profile default doc) targets `ORIGIN/api/docs/ID/mcp`; `--site` targets `ORIGIN/api/mcp`. `--site` and `--doc` are mutually exclusive, and a profile with no default doc must pass one of them. There is no silent fallback between the two. **Unverified:** the public Grist MCP page documents only `/api/mcp` (document selection happens on the consent screen); the per-document URL is an assumption isolated in `mcp_endpoint` in `src/cli.rs`.
+- Auth: reuses the profile's OAuth token from the OS credential store. API-key profiles are refused (the key is never sent), there is no API-key fallback, redirects are never followed (the bearer cannot leave the profile origin), plain http only for loopback, and an expired token is refused locally.
+- Protocol: one JSON-RPC message per stdin line, POSTed with `Accept: application/json, text/event-stream`. Handles `202` (notifications/responses), JSON and SSE (multi-line `data`, comments, keep-alive) replies, `Mcp-Session-Id` from `initialize`, `MCP-Protocol-Version` afterwards, and `DELETE` of the session at stdin EOF. Batches are forwarded as-is.
+- Streams: stdout carries only JSON-RPC frames, one per line; diagnostics go to stderr; tokens are never printed. Transport/HTTP failures become JSON-RPC error frames for requests that had an id. HTTP 401 emits an error frame, then exits 5 (run `auth login`).
+- The bridge only forwards what the client sends; it never invokes tools itself.
+- **Limits:** requests are forwarded sequentially; no standalone GET stream for server-initiated messages; no SSE resumption (`Last-Event-ID`); no token refresh; live MCP not verified.
+
 ### Serialization
 - Path params: each value percent-encoded (all but `A-Za-z0-9-._~`, so `/` becomes `%2F`); empty, `.` and `..` rejected. Unknown or missing path params are errors.
 - Query: names and values percent-encoded (space is `%20`); unknown names and missing required ones are errors for `api call`.
