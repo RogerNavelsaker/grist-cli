@@ -12,6 +12,7 @@ fn main() -> ExitCode {
         store: &OsStore,
         interactive: std::io::stdin().is_terminal(),
         stdout_is_tty: std::io::stdout().is_terminal(),
+        browser: None,
         stdin: &mut stdin,
         out: &mut out,
         err: &mut err,

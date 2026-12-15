@@ -1,6 +1,6 @@
 # OAuth design (design only; no OAuth runtime code)
 
-Status: proposal for a later milestone. Nothing here is implemented; the API-key path (milestone 3) stays the working default.
+Status: the self-hosted subset is implemented in milestone 4 (see README, "OAuth profiles"): `auth create --auth oauth`, pre-registered client, exact loopback redirect, PKCE S256 + state, issuer == resource origin, no refresh/revocation/DCR, loopback-mock tested only. Everything else below remains a proposal; live OAuth is unverified. Deviations from the proposal: the mode is chosen at `auth create` (no global `--auth`), the keyring account for tokens is `v2|oauth|origin|profile` as proposed plus `v2|oauth-client|origin|profile` for a client secret, and no refresh token is stored.
 
 ## Evidence base
 

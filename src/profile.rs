@@ -5,6 +5,31 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// How a profile authenticates. Fixed per profile; never inferred or switched silently.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, clap::ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+pub enum AuthMode {
+    #[default]
+    ApiKey,
+    Oauth,
+}
+
+impl AuthMode {
+    fn is_default(&self) -> bool {
+        *self == AuthMode::ApiKey
+    }
+}
+
+/// Non-secret settings of a manually preconfigured OAuth client.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OAuthConfig {
+    pub client_id: String,
+    /// Exact loopback callback, e.g. `http://127.0.0.1:8765/callback`.
+    pub redirect_uri: String,
+    /// Space-separated scopes requested at login.
+    pub scope: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Profile {
     /// Bare origin, e.g. `https://docs.getgrist.com`.
@@ -12,6 +37,11 @@ pub struct Profile {
     /// Default document id used by `api call` when `--doc` is absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
+    /// Absent in the file means `api-key`, so profiles written before OAuth keep working.
+    #[serde(default, skip_serializing_if = "AuthMode::is_default")]
+    pub auth: AuthMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<OAuthConfig>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

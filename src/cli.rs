@@ -1,8 +1,9 @@
 //! Command-line front end. All I/O and credential access is injected via [`Ctx`] so the
 //! whole CLI can be driven against a mock credential store and loopback servers.
 
-use crate::credstore::{CredentialStore, Secret};
-use crate::profile::{self, Config, Profile};
+use crate::credstore::{CredentialStore, Kind, Secret};
+use crate::oauth;
+use crate::profile::{self, AuthMode, Config, OAuthConfig, Profile};
 use crate::registry::{self, Operation};
 use crate::request::{self, Body, Params, Prepared};
 use crate::transport::{self, Error};
@@ -19,6 +20,9 @@ pub struct Ctx<'a> {
     pub interactive: bool,
     /// Whether stdout is a terminal (blocks dumping binary bodies there).
     pub stdout_is_tty: bool,
+    /// Called with the authorization URL during OAuth login (e.g. to open a browser). The URL
+    /// is always printed to stderr as well; `None` leaves opening it to the user.
+    pub browser: Option<&'a dyn Fn(&str)>,
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
 }
@@ -33,10 +37,10 @@ const CREDENTIALS: Code = 5;
 #[command(
     name = "grist",
     version,
-    about = "Grist CLI (registry, generic REST execution, API-key profiles; no OAuth yet)"
+    about = "Grist CLI (registry, generic REST execution, API-key and OAuth profiles)"
 )]
 struct Cli {
-    /// Profile to use (origin + API key); also GRIST_PROFILE
+    /// Profile to use (origin + credential); also GRIST_PROFILE
     #[arg(long, global = true)]
     profile: Option<String>,
     /// Document id for `api call` {docId}; overrides the profile's default doc
@@ -53,7 +57,7 @@ enum Command {
         #[command(subcommand)]
         action: ApiAction,
     },
-    /// Manage API-key profiles (keys live in the OS credential store)
+    /// Manage profiles (API keys and OAuth tokens live in the OS credential store)
     Auth {
         #[command(subcommand)]
         action: AuthAction,
@@ -98,9 +102,28 @@ enum AuthAction {
         /// Default document id for this profile
         #[arg(long = "default-doc")]
         default_doc: Option<String>,
+        /// Authentication mode of the profile (fixed; default api-key)
+        #[arg(long = "auth", value_enum, default_value_t = AuthMode::ApiKey)]
+        mode: AuthMode,
+        /// OAuth: client id of the manually registered client
+        #[arg(long)]
+        client_id: Option<String>,
+        /// OAuth: exact loopback callback, e.g. http://127.0.0.1:8765/callback
+        #[arg(long)]
+        redirect_uri: Option<String>,
+        /// OAuth: scope to request (repeatable; default doc:read)
+        #[arg(long)]
+        scope: Vec<String>,
+        /// OAuth: read the client secret (confidential client) from the first stdin line
+        #[arg(long)]
+        client_secret_stdin: bool,
     },
-    /// Replace the API key of the --profile profile
-    Login,
+    /// API-key profile: replace the key. OAuth profile: browser login (PKCE, loopback callback)
+    Login {
+        /// OAuth: seconds to wait for the browser callback (default 120, max 600)
+        #[arg(long)]
+        timeout_secs: Option<u64>,
+    },
     /// List profiles (never shows keys)
     List {
         #[arg(long)]
@@ -108,8 +131,13 @@ enum AuthAction {
     },
     /// Show the --profile profile and whether its key is stored (no network)
     Status,
-    /// Delete the --profile profile's stored key (the profile itself is kept)
-    Logout,
+    /// Delete the --profile profile's stored key or token (the profile itself is kept).
+    /// OAuth tokens are only deleted locally, not revoked at the server.
+    Logout {
+        /// OAuth: also delete the stored client secret
+        #[arg(long)]
+        purge: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -243,16 +271,38 @@ fn open_session(c: &Ctx, name: &str) -> Result<Session, String> {
         .ok_or_else(|| format!("unknown profile `{name}`; see `grist auth list`"))?
         .clone();
     let origin = bound_origin(&profile).map_err(|e| format!("profile `{name}`: {e}"))?;
-    let key = c.store.get(&origin, name)?.ok_or_else(|| {
-        format!(
-            "profile `{name}` has no stored key for {origin}; run `grist --profile {name} auth login`"
-        )
-    })?;
+    let key = match profile.auth {
+        AuthMode::ApiKey => c.store.get(&origin, name)?.ok_or_else(|| {
+            format!(
+                "profile `{name}` has no stored key for {origin}; run `grist --profile {name} auth login`"
+            )
+        })?,
+        AuthMode::Oauth => oauth_access_token(c, &origin, name)?,
+    };
     Ok(Session {
         name: name.to_string(),
         profile,
         key,
     })
+}
+
+/// The stored access token of an OAuth profile. Never falls back to an API key, and refuses
+/// an expired token or one issued by an issuer other than the profile origin.
+fn oauth_access_token(c: &Ctx, origin: &str, name: &str) -> Result<Secret, String> {
+    let relogin = format!("run `grist --profile {name} auth login`");
+    let t = load_token(c, origin, name)?
+        .ok_or_else(|| format!("profile `{name}` has no OAuth token for {origin}; {relogin}"))?;
+    if t.issuer.trim_end_matches('/') != origin {
+        return Err(format!(
+            "stored token for `{name}` was issued by another issuer; {relogin}"
+        ));
+    }
+    if t.expired(oauth::now()) {
+        return Err(format!(
+            "OAuth access token for `{name}` expired (refresh is not supported); {relogin}"
+        ));
+    }
+    Ok(Secret::new(t.access_token))
 }
 
 fn send(c: &mut Ctx, sess: &Session, io: &IoArgs, prepared: Prepared) -> Code {
@@ -297,11 +347,10 @@ fn send(c: &mut Ctx, sess: &Session, io: &IoArgs, prepared: Prepared) -> Code {
     }
 }
 
-/// Read a key without echo (tty) or as the first stdin line (piped). Never from argv.
-fn read_key(c: &mut Ctx, label: &str) -> Result<Secret, String> {
+/// Read a secret without echo (tty) or as the first stdin line (piped). Never from argv.
+fn read_secret(c: &mut Ctx, prompt: String, what: &str) -> Result<Secret, String> {
     let raw = if c.interactive {
-        rpassword::prompt_password(format!("API key for `{label}` (input hidden): "))
-            .map_err(|e| format!("reading key: {e}"))?
+        rpassword::prompt_password(prompt).map_err(|e| format!("reading {what}: {e}"))?
     } else {
         let mut line = String::new();
         let mut byte = [0u8; 1];
@@ -309,7 +358,7 @@ fn read_key(c: &mut Ctx, label: &str) -> Result<Secret, String> {
         while c
             .stdin
             .read(&mut byte)
-            .map_err(|e| format!("reading key from stdin: {e}"))?
+            .map_err(|e| format!("reading {what} from stdin: {e}"))?
             == 1
         {
             if byte[0] == b'\n' {
@@ -321,9 +370,17 @@ fn read_key(c: &mut Ctx, label: &str) -> Result<Secret, String> {
     };
     let key = raw.trim();
     if key.is_empty() || key.chars().any(char::is_control) {
-        return Err("API key is empty or contains control characters".into());
+        return Err(format!("{what} is empty or contains control characters"));
     }
     Ok(Secret::new(key))
+}
+
+fn read_key(c: &mut Ctx, label: &str) -> Result<Secret, String> {
+    read_secret(
+        c,
+        format!("API key for `{label}` (input hidden): "),
+        "API key",
+    )
 }
 
 fn profile_origin(cfg: &Config, name: &str) -> Result<String, String> {
@@ -331,14 +388,33 @@ fn profile_origin(cfg: &Config, name: &str) -> Result<String, String> {
     bound_origin(p).map_err(|e| format!("profile `{name}`: {e}"))
 }
 
+fn load_token(c: &Ctx, origin: &str, name: &str) -> Result<Option<oauth::TokenBlob>, String> {
+    c.store
+        .fetch(Kind::OAuthToken, origin, name)?
+        .map(|s| {
+            serde_json::from_str(s.expose()).map_err(|_| {
+                format!("stored OAuth token for `{name}` is unreadable; run `auth login`")
+            })
+        })
+        .transpose()
+}
+
 fn key_state(c: &Ctx, p: &Profile, name: &str) -> &'static str {
     let Ok(origin) = bound_origin(p) else {
         return "unavailable";
     };
-    match c.store.get(&origin, name) {
-        Ok(Some(_)) => "stored",
-        Ok(None) => "missing",
-        Err(_) => "unavailable",
+    match p.auth {
+        AuthMode::ApiKey => match c.store.get(&origin, name) {
+            Ok(Some(_)) => "stored",
+            Ok(None) => "missing",
+            Err(_) => "unavailable",
+        },
+        AuthMode::Oauth => match load_token(c, &origin, name) {
+            Ok(Some(t)) if t.expired(oauth::now()) => "expired",
+            Ok(Some(_)) => "stored",
+            Ok(None) => "missing",
+            Err(_) => "unavailable",
+        },
     }
 }
 
@@ -359,6 +435,11 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
             name,
             base_url,
             default_doc,
+            mode,
+            client_id,
+            redirect_uri,
+            scope,
+            client_secret_stdin,
         } => {
             profile::validate_name(&name).map_err(usage_err)?;
             let base_url = profile::normalize_origin(&base_url).map_err(usage_err)?;
@@ -371,34 +452,100 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
                     "profile `{name}` exists; use `grist --profile {name} auth login` to replace its key"
                 )));
             }
-            let key = read_key(c, &name).map_err(usage_err)?;
-            c.store.set(&base_url, &name, &key).map_err(cred_err)?;
+            let oauth_flags = client_id.is_some()
+                || redirect_uri.is_some()
+                || !scope.is_empty()
+                || client_secret_stdin;
+            if mode == AuthMode::ApiKey {
+                if oauth_flags {
+                    return Err(usage_err(
+                        "--client-id/--redirect-uri/--scope/--client-secret-stdin need --auth oauth".into(),
+                    ));
+                }
+                let key = read_key(c, &name).map_err(usage_err)?;
+                c.store.set(&base_url, &name, &key).map_err(cred_err)?;
+                cfg.profiles.insert(
+                    name.clone(),
+                    Profile {
+                        base_url: base_url.clone(),
+                        doc: default_doc,
+                        auth: AuthMode::ApiKey,
+                        oauth: None,
+                    },
+                );
+                if let Err(e) = cfg.save(&path) {
+                    let _ = c.store.delete(&base_url, &name);
+                    return Err(cred_err(e));
+                }
+                let _ = writeln!(
+                    c.out,
+                    "created profile `{name}`; key saved to OS credential store"
+                );
+                return Ok(0);
+            }
+            let client_id =
+                client_id.ok_or_else(|| usage_err("--auth oauth needs --client-id".into()))?;
+            let redirect_uri = redirect_uri
+                .ok_or_else(|| usage_err("--auth oauth needs --redirect-uri".into()))?;
+            oauth::validate_client_id(&client_id).map_err(usage_err)?;
+            oauth::validate_redirect(&redirect_uri).map_err(usage_err)?;
+            let scope = oauth::normalize_scope(&scope).map_err(usage_err)?;
+            let secret = if client_secret_stdin {
+                Some(read_secret(c, String::new(), "client secret").map_err(usage_err)?)
+            } else {
+                None
+            };
+            if let Some(sec) = &secret {
+                c.store
+                    .put(Kind::OAuthClient, &base_url, &name, sec)
+                    .map_err(cred_err)?;
+            }
             cfg.profiles.insert(
                 name.clone(),
                 Profile {
                     base_url: base_url.clone(),
                     doc: default_doc,
+                    auth: AuthMode::Oauth,
+                    oauth: Some(OAuthConfig {
+                        client_id,
+                        redirect_uri,
+                        scope,
+                    }),
                 },
             );
             if let Err(e) = cfg.save(&path) {
-                let _ = c.store.delete(&base_url, &name);
+                let _ = c.store.remove(Kind::OAuthClient, &base_url, &name);
                 return Err(cred_err(e));
             }
             let _ = writeln!(
                 c.out,
-                "created profile `{name}`; key saved to OS credential store"
+                "created OAuth profile `{name}`; run `grist --profile {name} auth login`"
             );
             Ok(0)
         }
-        AuthAction::Login => {
+        AuthAction::Login { timeout_secs } => {
             let name = require_profile(profile_flag).map_err(usage_err)?;
             let (_, cfg) = load_config(c).map_err(cred_err)?;
-            if !cfg.profiles.contains_key(name) {
+            let Some(p) = cfg.profiles.get(name) else {
                 return Err(usage_err(format!(
                     "unknown profile `{name}`; create it with `grist auth create`"
                 )));
-            }
+            };
             let origin = profile_origin(&cfg, name).map_err(cred_err)?;
+            if p.auth == AuthMode::Oauth {
+                let secs = timeout_secs.unwrap_or(oauth::DEFAULT_TIMEOUT_SECS);
+                if !(1..=oauth::MAX_TIMEOUT_SECS).contains(&secs) {
+                    return Err(usage_err(format!(
+                        "--timeout-secs must be 1..={}",
+                        oauth::MAX_TIMEOUT_SECS
+                    )));
+                }
+                oauth_login(c, p, &origin, name, secs)?;
+                return Ok(0);
+            }
+            if timeout_secs.is_some() {
+                return Err(usage_err("--timeout-secs applies to OAuth profiles".into()));
+            }
             let key = read_key(c, name).map_err(usage_err)?;
             c.store.set(&origin, name, &key).map_err(cred_err)?;
             let _ = writeln!(c.out, "key for `{name}` saved to OS credential store");
@@ -415,15 +562,20 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
                 let v: Vec<_> = rows
                     .iter()
                     .map(|(n, p, k)| {
-                        serde_json::json!({"name": n, "base_url": p.base_url, "doc": p.doc, "key": k})
+                        serde_json::json!({"name": n, "base_url": p.base_url, "doc": p.doc, "auth": p.auth, "key": k})
                     })
                     .collect();
                 let _ = writeln!(c.out, "{}", serde_json::to_string_pretty(&v).unwrap());
             } else {
                 for (n, p, k) in rows {
+                    let mode = if p.auth == AuthMode::Oauth {
+                        "\tauth:oauth"
+                    } else {
+                        ""
+                    };
                     let _ = writeln!(
                         c.out,
-                        "{n}\t{}\t{}\tkey:{k}",
+                        "{n}\t{}\t{}\tkey:{k}{mode}",
                         p.base_url,
                         p.doc.as_deref().unwrap_or("-")
                     );
@@ -442,29 +594,116 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
             let _ = writeln!(c.out, "profile:  {name}");
             let _ = writeln!(c.out, "origin:   {}", p.base_url);
             let _ = writeln!(c.out, "doc:      {}", p.doc.as_deref().unwrap_or("-"));
+            if let (AuthMode::Oauth, Some(o)) = (p.auth, &p.oauth) {
+                let _ = writeln!(c.out, "auth:     oauth");
+                let _ = writeln!(c.out, "client:   {}", o.client_id);
+                let _ = writeln!(c.out, "redirect: {}", o.redirect_uri);
+                let _ = writeln!(c.out, "scope:    {}", o.scope);
+            }
             let _ = writeln!(c.out, "key:      {state}");
             Ok(if state == "stored" { 0 } else { 1 })
         }
-        AuthAction::Logout => {
+        AuthAction::Logout { purge } => {
             let name = require_profile(profile_flag).map_err(usage_err)?;
             let (_, cfg) = load_config(c).map_err(cred_err)?;
-            if !cfg.profiles.contains_key(name) {
+            let Some(p) = cfg.profiles.get(name) else {
                 return Err(usage_err(format!("unknown profile `{name}`")));
-            }
+            };
             let origin = profile_origin(&cfg, name).map_err(cred_err)?;
-            let had = c.store.delete(&origin, name).map_err(cred_err)?;
+            let oauth_mode = p.auth == AuthMode::Oauth;
+            if purge && !oauth_mode {
+                return Err(usage_err("--purge applies to OAuth profiles".into()));
+            }
+            let kind = if oauth_mode {
+                Kind::OAuthToken
+            } else {
+                Kind::ApiKey
+            };
+            let had = c.store.remove(kind, &origin, name).map_err(cred_err)?;
+            if purge {
+                c.store
+                    .remove(Kind::OAuthClient, &origin, name)
+                    .map_err(cred_err)?;
+            }
+            let what = if oauth_mode { "OAuth token" } else { "key" };
             let _ = writeln!(
                 c.out,
                 "{}",
                 if had {
-                    format!("key for `{name}` deleted")
+                    format!("{what} for `{name}` deleted")
                 } else {
-                    format!("no stored key for `{name}`")
+                    format!("no stored {what} for `{name}`")
                 }
             );
+            if oauth_mode {
+                let _ = writeln!(
+                    c.out,
+                    "note: the token was deleted locally only; it is not revoked at the server and expires on its own"
+                );
+            }
             Ok(0)
         }
     }
+}
+
+/// Browser login: discovery, PKCE + state, exact loopback callback, code exchange.
+fn oauth_login(
+    c: &mut Ctx,
+    p: &Profile,
+    origin: &str,
+    name: &str,
+    timeout_secs: u64,
+) -> Result<(), (Code, String)> {
+    let cred_err = |m: String| (CREDENTIALS, m);
+    let cfg = p
+        .oauth
+        .as_ref()
+        .ok_or_else(|| cred_err(format!("profile `{name}` has no OAuth client settings")))?;
+    let redirect = oauth::validate_redirect(&cfg.redirect_uri).map_err(cred_err)?;
+    let client_secret = c
+        .store
+        .fetch(Kind::OAuthClient, origin, name)
+        .map_err(cred_err)?;
+    let ep = oauth::discover(origin).map_err(|m| (TRANSPORT, m))?;
+    let verifier = Secret::new(oauth::random_token().map_err(cred_err)?);
+    let state = oauth::random_token().map_err(cred_err)?;
+    let url = oauth::authorization_url(&ep, cfg, &state, &oauth::s256(verifier.expose()));
+    let listener = oauth::bind_callback(&redirect).map_err(cred_err)?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(timeout_secs);
+    let _ = writeln!(
+        c.err,
+        "Open this URL in a browser to authorize (waiting up to {timeout_secs}s):\n{url}"
+    );
+    if let Some(open) = c.browser {
+        open(url.as_str());
+    }
+    let cb = listener
+        .wait(&state, deadline)
+        .map_err(|m| (TRANSPORT, m))?;
+    match (&cb.iss, ep.iss_required) {
+        (Some(i), _) if i.trim_end_matches('/') != ep.issuer.trim_end_matches('/') => {
+            return Err((
+                CREDENTIALS,
+                "callback `iss` does not match the issuer".into(),
+            ));
+        }
+        (None, true) => {
+            return Err((CREDENTIALS, "callback lacks the required `iss`".into()));
+        }
+        _ => {}
+    }
+    let blob = oauth::exchange(&ep, cfg, client_secret.as_ref(), &cb.code, &verifier)
+        .map_err(|m| (TRANSPORT, m))?;
+    let json = serde_json::to_string(&blob).map_err(|e| cred_err(e.to_string()))?;
+    c.store
+        .put(Kind::OAuthToken, origin, name, &Secret::new(json))
+        .map_err(cred_err)?;
+    let _ = writeln!(
+        c.out,
+        "logged in `{name}` (scope: {}); access token saved to OS credential store; no refresh token is kept, so log in again after it expires",
+        blob.scope
+    );
+    Ok(())
 }
 
 /// Fill `docId` from `--doc`, else the profile default doc, unless given with `--path`.

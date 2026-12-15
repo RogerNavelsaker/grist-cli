@@ -671,13 +671,16 @@ dependencies = [
 name = "grist-cli"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "clap",
+ "getrandom 0.4.4",
  "keyring",
  "percent-encoding",
  "rpassword",
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "sha2",
  "ureq",
  "url",
 ]
