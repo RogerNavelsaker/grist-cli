@@ -289,7 +289,7 @@ pub fn sanitize(s: &str) -> String {
 }
 
 /// Local-only pages: fixed text (never echoes callback parameters), no external resources.
-const SECURITY_HEADERS: &str = "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'\r\n";
+const SECURITY_HEADERS: &str = "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'\r\n";
 
 fn send_page(mut s: std::net::TcpStream, status: &str, body: &str) {
     let _ = write!(
@@ -307,8 +307,7 @@ fn reply(s: std::net::TcpStream, status: &str, text: &str) {
     );
 }
 
-/// Browsers often refuse `window.close()` for a tab the user opened by hand, so the manual
-/// instruction stays visible and the script is only a best-effort convenience.
+/// Static page: no script, since browsers refuse `window.close()` for hand-opened tabs.
 fn reply_success(s: std::net::TcpStream) {
     send_page(
         s,
@@ -317,8 +316,7 @@ fn reply_success(s: std::net::TcpStream) {
 <body style=\"font-family:sans-serif;max-width:32em;margin:3em auto\">\
 <h1>Login complete</h1>\
 <p>You can close this tab and return to the terminal.</p>\
-<p id=m>This tab will try to close itself. If it stays open, close it manually.</p>\
-<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>",
+<p>This tab does not close itself.</p>",
     );
 }
 
