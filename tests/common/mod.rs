@@ -204,6 +204,26 @@ impl Machine {
     }
 
     pub fn run_env(&self, args: &[&str], stdin: Option<&[u8]>, extra: &[(&str, &str)]) -> Output {
+        self.run_full(args, stdin, extra, None)
+    }
+
+    /// Like `run`, with a hook that receives the OAuth authorization URL (a fake browser).
+    pub fn run_browser(
+        &self,
+        args: &[&str],
+        stdin: Option<&[u8]>,
+        browser: &dyn Fn(&str),
+    ) -> Output {
+        self.run_full(args, stdin, &[], Some(browser))
+    }
+
+    fn run_full(
+        &self,
+        args: &[&str],
+        stdin: Option<&[u8]>,
+        extra: &[(&str, &str)],
+        browser: Option<&dyn Fn(&str)>,
+    ) -> Output {
         let mut env: HashMap<String, String> = HashMap::new();
         env.insert(
             "GRIST_CONFIG_DIR".into(),
@@ -221,6 +241,7 @@ impl Machine {
             stdin: &mut input,
             interactive: false,
             stdout_is_tty: false,
+            browser,
             out: &mut out,
             err: &mut err,
         };

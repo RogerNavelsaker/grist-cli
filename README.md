@@ -1,9 +1,9 @@
 # grist-cli
 Rust CLI for Grist REST APIs with OAuth and API-key profiles
 
-## Status: milestone 3 (API-key profiles; no OAuth yet)
+## Status: milestone 4 (API-key profiles plus opt-in OAuth profiles)
 
-OAuth is design-only: see [docs/oauth-design.md](docs/oauth-design.md) (evidence, confirmed facts, unknowns, proposed `--auth oauth|api-key`).
+OAuth is implemented for a narrow case (below); evidence, unknowns and the wider design are in [docs/oauth-design.md](docs/oauth-design.md).
 
 - `grist api list` / `grist api describe <id>`: embedded registry of the 120 operations in the pinned official Grist OpenAPI spec (`spec/`, revision and CC BY-SA 4.0 attribution in `spec/README.md`). IDs are the spec's `operationId`s.
 - `grist --profile NAME [--doc ID] api call <id> [-p NAME=VALUE]... [-q NAME=VALUE]... [-H 'Name: v']... [--json JSON|@file|-] [-F NAME=VALUE|NAME=@file[;type=MIME][;filename=NAME]]... [-o FILE]` executes any registry operation.
@@ -20,6 +20,16 @@ A profile is a name, a bare origin (https, or http on loopback only) and an opti
 - Confinement: the key is attached only to requests on the profile origin (https or loopback http); redirects to another origin are refused before any request is sent there. Server error bodies and transport errors are scrubbed of the key (`[REDACTED]`); successful response bodies are passed through unmodified.
 - Exit codes: 2 usage, 3 transport/redirect, 4 HTTP error status, 5 profile/credential-store/config problem.
 - Not covered by automated tests: the real OS credential store backend (`OsStore`) and the hidden-prompt path; tests use an in-memory mock store and piped stdin. Live Grist behaviour is unverified.
+
+### OAuth profiles (explicit, opt-in; loopback-mock tested only)
+API-key mode is the default and unchanged. OAuth is a per-profile mode chosen at creation with `--auth oauth`; it is never inferred, never falls back to an API key, and an API-key profile never reads OAuth credentials.
+
+- `grist auth create NAME --base-url ORIGIN --auth oauth --client-id ID --redirect-uri http://127.0.0.1:PORT/PATH [--scope S]... [--client-secret-stdin] [--default-doc ID]`: records a **manually preconfigured** client. The redirect must be an exact loopback URL (`127.0.0.1`, `[::1]` or `localhost`, explicit port); register the same URI at the server. Default scope `doc:read`; `offline_access` is refused. A client secret (confidential client) is read from the first stdin line or a hidden prompt and kept in the OS credential store, never in `profiles.json`.
+- `grist --profile NAME auth login [--timeout-secs N]`: discovers `<origin>/.well-known/oauth-authorization-server`, prints the authorization URL (stderr; no browser is launched), listens on the exact redirect address for one callback (default wait 120 s, max 600 s), checks `state` and `iss`, exchanges the code with PKCE S256 and stores the access token. Callback requests for other paths or Host headers are ignored; a `state` mismatch or an `error` aborts.
+- Trust: issuer must equal the profile origin (a trailing `/` is tolerated); metadata must advertise `S256`; `authorization_endpoint` and `token_endpoint` must be on that origin; discovery and token requests never follow redirects. The token is sent only to the profile origin (same redirect rule as API keys), and a stored token whose recorded issuer differs is refused.
+- Storage: token under keyring account `v2|oauth|ORIGIN|PROFILE`, client secret under `v2|oauth-client|ORIGIN|PROFILE`, API keys unchanged under `v2|ORIGIN|PROFILE`. Tokens, codes, verifiers and client secrets are never printed or written to files; server error text is reduced to a short sanitized error code.
+- `auth status`/`list` show `key:stored|expired|missing|unavailable` for OAuth profiles. `auth logout` deletes the token locally (`--purge` also the client secret).
+- **Not implemented (follow-up):** dynamic client registration, public-client registration (a login without a secret sends `token_endpoint_auth_method=none`; whether a given server accepts that is unverified), refresh tokens (none requested or kept; an expired token requires `auth login`), server-side revocation (logout is local only; the token expires on its own), hosted `getgrist.com` (issuer `login.getgrist.com` differs from the REST origin, so it is refused), automatic browser launch, `--auth` as a global override or switching a profile's mode. Live OAuth against a real Grist server is **not verified**; tests use loopback mocks.
 
 ### Serialization
 - Path params: each value percent-encoded (all but `A-Za-z0-9-._~`, so `/` becomes `%2F`); empty, `.` and `..` rejected. Unknown or missing path params are errors.
@@ -38,7 +48,7 @@ A profile is a name, a bare origin (https, or http on loopback only) and an opti
 - Multipart field names/shape are not checked against the operation's schema (e.g. `upload`, `documentName`); per-part encodings are not modelled.
 - `array`/`object` parameter styles (`style`, `explode`): the pinned spec only uses scalar parameters, so none are implemented.
 - Header parameters (`X-Sort`, `X-Limit`) are passed as given; `-H` is limited to declared headers, `Accept` and `X-*`.
-- Security: scheme alternatives (`ApiKey` / `OAuth2` scopes) are not evaluated or enforced; see profile notes above; OAuth is not implemented.
+- Security: scheme alternatives (`ApiKey` / `OAuth2` scopes) are not evaluated or enforced; see profile notes above; OAuth scopes are not evaluated client-side.
 - Servers: spec URL `https://{gristhost}/api` has a variable (`subdomain`) that does not match the template; it is ignored in favour of the profile origin.
 - One operation (`POST /docs/{docId}/states/remove`) declares no responses; it is executed like any other and the result is returned unvalidated.
 - Responses are not content-negotiated or decoded beyond HTTP transfer/content encoding; no streaming (bodies are buffered in memory).

@@ -2,7 +2,7 @@ mod common;
 
 use common::{Machine, Mock, Reply};
 use grist_cli::cli::{self, Ctx};
-use grist_cli::credstore::{CredentialStore, Secret};
+use grist_cli::credstore::{CredentialStore, Kind, Secret};
 
 const KEY_A: &str = "key-A-7f3c9e1d2b";
 const KEY_B: &str = "key-B-0a8d5c6e4f";
@@ -383,13 +383,13 @@ fn key_input_is_never_argv_and_is_validated() {
 
 struct DeadStore;
 impl CredentialStore for DeadStore {
-    fn set(&self, _: &str, _: &str, _: &Secret) -> Result<(), String> {
+    fn put(&self, _: Kind, _: &str, _: &str, _: &Secret) -> Result<(), String> {
         Err("OS credential store unavailable: mock".into())
     }
-    fn get(&self, _: &str, _: &str) -> Result<Option<Secret>, String> {
+    fn fetch(&self, _: Kind, _: &str, _: &str) -> Result<Option<Secret>, String> {
         Err("OS credential store unavailable: mock".into())
     }
-    fn delete(&self, _: &str, _: &str) -> Result<bool, String> {
+    fn remove(&self, _: Kind, _: &str, _: &str) -> Result<bool, String> {
         Err("OS credential store unavailable: mock".into())
     }
 }
@@ -412,6 +412,7 @@ fn run_with(
         stdin: &mut input,
         interactive: false,
         stdout_is_tty: false,
+        browser: None,
         out: &mut out,
         err: &mut err,
     };
