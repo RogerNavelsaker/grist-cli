@@ -348,7 +348,7 @@ fn offline_access_is_opt_in_requests_consent_and_keeps_refresh_only_in_keyring()
         .fetch(Kind::OAuthRefresh, &srv.origin, "other")
         .unwrap()
         .is_none());
-    assert!(page.contains("window.close()"));
+    assert!(!page.contains("<script"));
     // Only profiles.json (no secrets) and the lock file may exist on disk.
     let profile_file = std::fs::read_to_string(m.config_dir.join("profiles.json")).unwrap();
     assert!(profile_file.contains("\"offline_access\": true"));
@@ -788,7 +788,7 @@ fn status_counts_an_expired_access_token_with_a_refresh_token_as_stored() {
 // ---------------- loopback confirmation page ----------------
 
 #[test]
-fn success_page_closes_itself_with_a_visible_manual_fallback_and_no_external_resources() {
+fn success_page_is_static_says_tab_can_be_closed_and_has_no_external_resources() {
     let (srv, sh) = server(3600);
     let m = Machine::new("page");
     create(&m, "w", &srv.origin, true);
@@ -796,8 +796,8 @@ fn success_page_closes_itself_with_a_visible_manual_fallback_and_no_external_res
     assert!(o.status.success(), "{}", o.err());
     assert!(page.starts_with("HTTP/1.1 200"), "{page}");
     let lower = page.to_lowercase();
-    assert!(lower.contains("settimeout") && page.contains("window.close()"));
-    assert!(lower.contains("close it manually"));
+    assert!(!lower.contains("<script") && !lower.contains("window.close"));
+    assert!(lower.contains("you can close this tab"));
     assert!(lower.contains("no-store") && lower.contains("no-referrer"));
     assert!(lower.contains("default-src 'none'"));
     // No external resources and nothing from the callback echoed back.
