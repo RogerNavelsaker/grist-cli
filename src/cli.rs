@@ -125,6 +125,10 @@ enum AuthAction {
         /// OAuth: read the client secret (confidential client) from the first stdin line
         #[arg(long)]
         client_secret_stdin: bool,
+        /// OAuth: opt in to refresh tokens (requests `offline_access` with `prompt=consent`;
+        /// the refresh token is kept only in the OS credential store)
+        #[arg(long)]
+        offline_access: bool,
     },
     /// API-key profile: replace the key. OAuth profile: browser login (PKCE, loopback callback)
     Login {
@@ -285,7 +289,7 @@ fn open_session(c: &Ctx, name: &str) -> Result<Session, String> {
                 "profile `{name}` has no stored key for {origin}; run `grist --profile {name} auth login`"
             )
         })?,
-        AuthMode::Oauth => oauth_access_token(c, &origin, name)?,
+        AuthMode::Oauth => refresher(c, &profile, &origin, name)?.access_token()?,
     };
     Ok(Session {
         name: name.to_string(),
@@ -294,23 +298,28 @@ fn open_session(c: &Ctx, name: &str) -> Result<Session, String> {
     })
 }
 
-/// The stored access token of an OAuth profile. Never falls back to an API key, and refuses
-/// an expired token or one issued by an issuer other than the profile origin.
-fn oauth_access_token(c: &Ctx, origin: &str, name: &str) -> Result<Secret, String> {
-    let relogin = format!("run `grist --profile {name} auth login`");
-    let t = load_token(c, origin, name)?
-        .ok_or_else(|| format!("profile `{name}` has no OAuth token for {origin}; {relogin}"))?;
-    if t.issuer.trim_end_matches('/') != origin {
-        return Err(format!(
-            "stored token for `{name}` was issued by another issuer; {relogin}"
-        ));
-    }
-    if t.expired(oauth::now()) {
-        return Err(format!(
-            "OAuth access token for `{name}` expired (refresh is not supported); {relogin}"
-        ));
-    }
-    Ok(Secret::new(t.access_token))
+/// Token supply for an OAuth profile. Never falls back to an API key; refuses an expired
+/// token without a usable refresh token and one issued by an issuer other than the origin.
+fn refresher<'a>(
+    c: &Ctx<'a>,
+    p: &Profile,
+    origin: &str,
+    name: &str,
+) -> Result<crate::refresh::Refresher<'a>, String> {
+    let cfg = p
+        .oauth
+        .clone()
+        .ok_or_else(|| format!("profile `{name}` has no OAuth client settings"))?;
+    Ok(crate::refresh::Refresher {
+        store: c.store,
+        origin: origin.to_string(),
+        name: name.to_string(),
+        cfg,
+        lock_dir: config_file(c)?
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default(),
+    })
 }
 
 fn send(c: &mut Ctx, sess: &Session, io: &IoArgs, prepared: Prepared) -> Code {
@@ -407,6 +416,10 @@ fn load_token(c: &Ctx, origin: &str, name: &str) -> Result<Option<oauth::TokenBl
         .transpose()
 }
 
+fn has_refresh(c: &Ctx, origin: &str, name: &str) -> bool {
+    matches!(c.store.fetch(Kind::OAuthRefresh, origin, name), Ok(Some(_)))
+}
+
 fn key_state(c: &Ctx, p: &Profile, name: &str) -> &'static str {
     let Ok(origin) = bound_origin(p) else {
         return "unavailable";
@@ -418,7 +431,13 @@ fn key_state(c: &Ctx, p: &Profile, name: &str) -> &'static str {
             Err(_) => "unavailable",
         },
         AuthMode::Oauth => match load_token(c, &origin, name) {
-            Ok(Some(t)) if t.expired(oauth::now()) => "expired",
+            Ok(Some(t)) if t.expired(oauth::now()) => {
+                if has_refresh(c, &origin, name) {
+                    "stored"
+                } else {
+                    "expired"
+                }
+            }
             Ok(Some(_)) => "stored",
             Ok(None) => "missing",
             Err(_) => "unavailable",
@@ -448,6 +467,7 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
             redirect_uri,
             scope,
             client_secret_stdin,
+            offline_access,
         } => {
             profile::validate_name(&name).map_err(usage_err)?;
             let base_url = profile::normalize_origin(&base_url).map_err(usage_err)?;
@@ -463,11 +483,12 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
             let oauth_flags = client_id.is_some()
                 || redirect_uri.is_some()
                 || !scope.is_empty()
-                || client_secret_stdin;
+                || client_secret_stdin
+                || offline_access;
             if mode == AuthMode::ApiKey {
                 if oauth_flags {
                     return Err(usage_err(
-                        "--client-id/--redirect-uri/--scope/--client-secret-stdin need --auth oauth".into(),
+                        "--client-id/--redirect-uri/--scope/--client-secret-stdin/--offline-access need --auth oauth".into(),
                     ));
                 }
                 let key = read_key(c, &name).map_err(usage_err)?;
@@ -518,6 +539,7 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
                         client_id,
                         redirect_uri,
                         scope,
+                        offline_access,
                     }),
                 },
             );
@@ -628,6 +650,12 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
                 Kind::ApiKey
             };
             let had = c.store.remove(kind, &origin, name).map_err(cred_err)?;
+            if oauth_mode {
+                // Local token material: the refresh token goes with the access token.
+                c.store
+                    .remove(Kind::OAuthRefresh, &origin, name)
+                    .map_err(cred_err)?;
+            }
             if purge {
                 c.store
                     .remove(Kind::OAuthClient, &origin, name)
@@ -688,30 +716,70 @@ fn oauth_login(
     let cb = listener
         .wait(&state, deadline)
         .map_err(|m| (TRANSPORT, m))?;
-    match (&cb.iss, ep.iss_required) {
+    let iss_error = match (&cb.iss, ep.iss_required) {
         (Some(i), _) if i.trim_end_matches('/') != ep.issuer.trim_end_matches('/') => {
-            return Err((
-                CREDENTIALS,
-                "callback `iss` does not match the issuer".into(),
-            ));
+            Some("callback `iss` does not match the issuer")
         }
-        (None, true) => {
-            return Err((CREDENTIALS, "callback lacks the required `iss`".into()));
-        }
-        _ => {}
+        (None, true) => Some("callback lacks the required `iss`"),
+        _ => None,
+    };
+    if let Some(m) = iss_error {
+        cb.finish(false);
+        return Err((CREDENTIALS, m.into()));
     }
-    let blob = oauth::exchange(&ep, cfg, client_secret.as_ref(), &cb.code, &verifier)
-        .map_err(|m| (TRANSPORT, m))?;
-    let json = serde_json::to_string(&blob).map_err(|e| cred_err(e.to_string()))?;
+    let tokens = oauth::exchange(&ep, cfg, client_secret.as_ref(), &cb.code, &verifier);
+    let stored = tokens
+        .map_err(|m| (TRANSPORT, m))
+        .and_then(|t| store_login(c, cfg, origin, name, &ep, t));
+    cb.finish(stored.is_ok());
+    let (blob, refreshable) = stored?;
+    let _ = writeln!(
+        c.out,
+        "logged in `{name}` (scope: {}); access token saved to OS credential store{}",
+        blob.scope,
+        match (cfg.offline_access, refreshable) {
+            (true, true) => "; refresh token saved to OS credential store",
+            (true, false) => "; the server issued no refresh token, so log in again after the access token expires",
+            _ => "; no refresh token is kept, so log in again after it expires",
+        }
+    );
+    Ok(())
+}
+
+/// Persist a login's tokens. The refresh entry is always replaced or cleared first so an old
+/// grant's refresh token can never outlive a new login.
+fn store_login(
+    c: &Ctx,
+    cfg: &OAuthConfig,
+    origin: &str,
+    name: &str,
+    ep: &oauth::Endpoints,
+    t: oauth::Tokens,
+) -> Result<(oauth::TokenBlob, bool), (Code, String)> {
+    let cred_err = |m: String| (CREDENTIALS, m);
+    match &t.refresh {
+        Some(rt) => {
+            let b = oauth::RefreshBlob {
+                refresh_token: rt.expose().to_string(),
+                issuer: ep.issuer.clone(),
+                client_id: cfg.client_id.clone(),
+            };
+            let json = serde_json::to_string(&b).map_err(|e| cred_err(e.to_string()))?;
+            c.store
+                .put(Kind::OAuthRefresh, origin, name, &Secret::new(json))
+                .map_err(cred_err)?;
+        }
+        None => {
+            c.store
+                .remove(Kind::OAuthRefresh, origin, name)
+                .map_err(cred_err)?;
+        }
+    }
+    let json = serde_json::to_string(&t.access).map_err(|e| cred_err(e.to_string()))?;
     c.store
         .put(Kind::OAuthToken, origin, name, &Secret::new(json))
         .map_err(cred_err)?;
-    let _ = writeln!(
-        c.out,
-        "logged in `{name}` (scope: {}); access token saved to OS credential store; no refresh token is kept, so log in again after it expires",
-        blob.scope
-    );
-    Ok(())
+    Ok((t.access, t.refresh.is_some()))
 }
 
 /// Fill `docId` from `--doc`, else the profile default doc, unless given with `--path`.
@@ -940,9 +1008,18 @@ fn run_mcp(
         Err(e) => return usage(c, e),
     };
     let _ = writeln!(c.err, "mcp: bridging stdio to {endpoint}");
+    let origin = match bound_origin(&sess.profile) {
+        Ok(o) => o,
+        Err(e) => return fail(c, CREDENTIALS, e),
+    };
+    let refresher = match refresher(c, &sess.profile, &origin, &sess.name) {
+        Ok(r) => r,
+        Err(e) => return fail(c, CREDENTIALS, e),
+    };
+    let token = || refresher.access_token();
     let bridge = crate::mcp::Bridge {
         endpoint: &endpoint,
-        token: sess.key.expose(),
+        token: &token,
     };
     let mut input = std::io::BufReader::new(&mut *c.stdin);
     match bridge.run(&mut input, c.out, c.err, &|t| sess.key.redact(t)) {

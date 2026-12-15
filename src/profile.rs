@@ -28,6 +28,14 @@ pub struct OAuthConfig {
     pub redirect_uri: String,
     /// Space-separated scopes requested at login.
     pub scope: String,
+    /// Explicit opt-in: also request `offline_access` (with `prompt=consent`) and keep the
+    /// refresh token in the OS credential store.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub offline_access: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

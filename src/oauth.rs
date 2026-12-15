@@ -1,5 +1,6 @@
 //! OAuth 2.0 authorization code + PKCE (S256) for a manually preconfigured client and an
-//! exact loopback redirect. No dynamic client registration, no refresh, no revocation.
+//! exact loopback redirect, plus refresh-token renewal when the profile opted in to
+//! `offline_access`. No dynamic client registration, no revocation.
 //!
 //! Trust rules: the authorization server is the resource origin itself (issuer == origin);
 //! discovery and token requests never follow redirects; advertised endpoints must be on the
@@ -32,8 +33,8 @@ pub fn validate_client_id(id: &str) -> Result<(), String> {
     }
 }
 
-/// Space-separated scope tokens. `offline_access` is refused: refresh is not implemented, so
-/// no refresh token is requested or kept.
+/// Space-separated scope tokens. `offline_access` is refused here: it is requested only via the
+/// explicit `--offline-access` profile flag, never smuggled in through `--scope`.
 pub fn normalize_scope(scopes: &[String]) -> Result<String, String> {
     let mut out: Vec<&str> = Vec::new();
     for s in scopes.iter().flat_map(|s| s.split_whitespace()) {
@@ -44,7 +45,7 @@ pub fn normalize_scope(scopes: &[String]) -> Result<String, String> {
             return Err(format!("invalid scope `{s}`"));
         }
         if s == "offline_access" {
-            return Err("scope `offline_access` is not supported (no refresh yet)".into());
+            return Err("scope `offline_access` is set with --offline-access, not --scope".into());
         }
         if !out.contains(&s) {
             out.push(s);
@@ -208,14 +209,25 @@ pub fn s256(verifier: &str) -> String {
 
 pub fn authorization_url(ep: &Endpoints, cfg: &OAuthConfig, state: &str, challenge: &str) -> Url {
     let mut u = ep.authorization_endpoint.clone();
-    u.query_pairs_mut()
-        .append_pair("response_type", "code")
-        .append_pair("client_id", &cfg.client_id)
-        .append_pair("redirect_uri", &cfg.redirect_uri)
-        .append_pair("scope", &cfg.scope)
-        .append_pair("state", state)
-        .append_pair("code_challenge", challenge)
-        .append_pair("code_challenge_method", "S256");
+    let scope = if cfg.offline_access {
+        format!("{} offline_access", cfg.scope)
+    } else {
+        cfg.scope.clone()
+    };
+    {
+        let mut q = u.query_pairs_mut();
+        q.append_pair("response_type", "code")
+            .append_pair("client_id", &cfg.client_id)
+            .append_pair("redirect_uri", &cfg.redirect_uri)
+            .append_pair("scope", &scope)
+            .append_pair("state", state)
+            .append_pair("code_challenge", challenge)
+            .append_pair("code_challenge_method", "S256");
+        if cfg.offline_access {
+            // The provider issues a refresh token only after an explicit consent prompt.
+            q.append_pair("prompt", "consent");
+        }
+    }
     u
 }
 
@@ -224,6 +236,23 @@ pub fn authorization_url(ep: &Endpoints, cfg: &OAuthConfig, state: &str, challen
 pub struct Callback {
     pub code: Secret,
     pub iss: Option<String>,
+    /// The browser connection, answered only once login has really finished.
+    stream: std::net::TcpStream,
+}
+
+impl Callback {
+    /// Show the browser its result: the success page only if `ok`, else a generic failure page.
+    pub fn finish(self, ok: bool) {
+        if ok {
+            reply_success(self.stream);
+        } else {
+            reply(
+                self.stream,
+                "400 Bad Request",
+                "Login failed. Return to the terminal.",
+            );
+        }
+    }
 }
 
 pub struct CallbackListener {
@@ -259,12 +288,37 @@ pub fn sanitize(s: &str) -> String {
         .collect()
 }
 
-fn reply(mut s: std::net::TcpStream, status: &str, text: &str) {
-    let body = format!("<!doctype html><title>grist</title><p>{text}</p>");
+/// Local-only pages: fixed text (never echoes callback parameters), no external resources.
+const SECURITY_HEADERS: &str = "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'\r\n";
+
+fn send_page(mut s: std::net::TcpStream, status: &str, body: &str) {
     let _ = write!(
         s,
-        "HTTP/1.1 {status}\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+        "HTTP/1.1 {status}\r\n{SECURITY_HEADERS}Connection: close\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
+    );
+}
+
+fn reply(s: std::net::TcpStream, status: &str, text: &str) {
+    send_page(
+        s,
+        status,
+        &format!("<!doctype html><meta charset=utf-8><title>grist</title><p>{text}</p>"),
+    );
+}
+
+/// Browsers often refuse `window.close()` for a tab the user opened by hand, so the manual
+/// instruction stays visible and the script is only a best-effort convenience.
+fn reply_success(s: std::net::TcpStream) {
+    send_page(
+        s,
+        "200 OK",
+        "<!doctype html><meta charset=utf-8><title>grist: login complete</title>\
+<body style=\"font-family:sans-serif;max-width:32em;margin:3em auto\">\
+<h1>Login complete</h1>\
+<p>You can close this tab and return to the terminal.</p>\
+<p id=m>This tab will try to close itself. If it stays open, close it manually.</p>\
+<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>",
     );
 }
 
@@ -336,10 +390,10 @@ impl CallbackListener {
                 reply(stream, "400 Bad Request", "missing code");
                 return Err("callback carried no authorization code".into());
             };
-            reply(stream, "200 OK", "Login complete. You can close this tab.");
             return Ok(Callback {
                 code: Secret::new(code),
                 iss: get("iss").map(String::from),
+                stream,
             });
         }
     }
@@ -374,15 +428,36 @@ fn form_enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
-/// Exchange the code. A client secret (confidential client) uses HTTP Basic; without one the
-/// request is a public-client request (`none`), which the server may reject.
-pub fn exchange(
+/// Stored (as JSON) under the refresh-token keyring account. Besides the secret it records the
+/// issuer and client it was issued to; both must still match the profile before it is sent.
+#[derive(Serialize, Deserialize)]
+pub struct RefreshBlob {
+    pub refresh_token: String,
+    pub issuer: String,
+    pub client_id: String,
+}
+
+pub struct Tokens {
+    pub access: TokenBlob,
+    /// Present when the server issued (or rotated) a refresh token.
+    pub refresh: Option<Secret>,
+}
+
+#[derive(Debug)]
+pub enum RefreshError {
+    /// The server says the refresh token is no longer valid: only a new login helps.
+    InvalidGrant,
+    Other(String),
+}
+
+/// POST a form to the token endpoint. A client secret (confidential client) uses HTTP Basic;
+/// without one the request is a public-client request (`none`), which the server may reject.
+fn token_post(
     ep: &Endpoints,
     cfg: &OAuthConfig,
     client_secret: Option<&Secret>,
-    code: &Secret,
-    verifier: &Secret,
-) -> Result<TokenBlob, String> {
+    mut form: url::form_urlencoded::Serializer<'_, String>,
+) -> Result<(u16, serde_json::Value), String> {
     let method = if client_secret.is_some() {
         "client_secret_basic"
     } else {
@@ -397,11 +472,6 @@ pub fn exchange(
             "token endpoint does not advertise client auth method `{method}`"
         ));
     }
-    let mut form = url::form_urlencoded::Serializer::new(String::new());
-    form.append_pair("grant_type", "authorization_code")
-        .append_pair("code", code.expose())
-        .append_pair("redirect_uri", &cfg.redirect_uri)
-        .append_pair("code_verifier", verifier.expose());
     if client_secret.is_none() {
         form.append_pair("client_id", &cfg.client_id);
     }
@@ -416,14 +486,19 @@ pub fn exchange(
         .body(form.finish().into_bytes())
         .map_err(|e| e.to_string())?;
     let (status, body) = http(req).map_err(|e| format!("token request: {e}"))?;
-    let v: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
-    if status != 200 {
-        let err = v.get("error").and_then(|x| x.as_str()).unwrap_or("unknown");
-        return Err(format!(
-            "token endpoint returned HTTP {status}: {}",
-            sanitize(err)
-        ));
-    }
+    Ok((status, serde_json::from_slice(&body).unwrap_or_default()))
+}
+
+fn error_code(v: &serde_json::Value) -> String {
+    sanitize(v.get("error").and_then(|x| x.as_str()).unwrap_or("unknown"))
+}
+
+fn parse_tokens(
+    v: &serde_json::Value,
+    ep: &Endpoints,
+    cfg: &OAuthConfig,
+    keep_refresh: bool,
+) -> Result<Tokens, String> {
     let token = v
         .get("access_token")
         .and_then(|x| x.as_str())
@@ -444,11 +519,66 @@ pub fn exchange(
         .get("scope")
         .and_then(|x| x.as_str())
         .map_or_else(|| cfg.scope.clone(), sanitize);
-    // A refresh_token, if sent, is deliberately dropped: refresh is not implemented.
-    Ok(TokenBlob {
-        access_token: token.to_string(),
-        expires_at,
-        issuer: ep.issuer.clone(),
-        scope,
+    // Without the opt-in a refresh_token, if the server sends one anyway, is dropped.
+    let refresh = v
+        .get("refresh_token")
+        .and_then(|x| x.as_str())
+        .filter(|t| {
+            keep_refresh && !t.is_empty() && !t.chars().any(|c| c.is_control() || c.is_whitespace())
+        })
+        .map(Secret::new);
+    Ok(Tokens {
+        access: TokenBlob {
+            access_token: token.to_string(),
+            expires_at,
+            issuer: ep.issuer.clone(),
+            scope,
+        },
+        refresh,
     })
+}
+
+pub fn exchange(
+    ep: &Endpoints,
+    cfg: &OAuthConfig,
+    client_secret: Option<&Secret>,
+    code: &Secret,
+    verifier: &Secret,
+) -> Result<Tokens, String> {
+    let mut form = url::form_urlencoded::Serializer::new(String::new());
+    form.append_pair("grant_type", "authorization_code")
+        .append_pair("code", code.expose())
+        .append_pair("redirect_uri", &cfg.redirect_uri)
+        .append_pair("code_verifier", verifier.expose());
+    let (status, v) = token_post(ep, cfg, client_secret, form)?;
+    if status != 200 {
+        return Err(format!(
+            "token endpoint returned HTTP {status}: {}",
+            error_code(&v)
+        ));
+    }
+    parse_tokens(&v, ep, cfg, cfg.offline_access)
+}
+
+/// `grant_type=refresh_token`. No `scope` is sent, so the grant can never be widened. If the
+/// response carries no new refresh token the caller keeps the old one.
+pub fn refresh(
+    ep: &Endpoints,
+    cfg: &OAuthConfig,
+    client_secret: Option<&Secret>,
+    refresh_token: &Secret,
+) -> Result<Tokens, RefreshError> {
+    let mut form = url::form_urlencoded::Serializer::new(String::new());
+    form.append_pair("grant_type", "refresh_token")
+        .append_pair("refresh_token", refresh_token.expose());
+    let (status, v) = token_post(ep, cfg, client_secret, form).map_err(RefreshError::Other)?;
+    if status != 200 {
+        let code = error_code(&v);
+        return Err(if code == "invalid_grant" {
+            RefreshError::InvalidGrant
+        } else {
+            RefreshError::Other(format!("token endpoint returned HTTP {status}: {code}"))
+        });
+    }
+    parse_tokens(&v, ep, cfg, true).map_err(RefreshError::Other)
 }

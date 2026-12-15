@@ -6,6 +6,7 @@
 //! Known limits: requests are forwarded sequentially (one in flight), no standalone GET
 //! stream for server-initiated messages, and no SSE resumption (`Last-Event-ID`).
 
+use crate::credstore::Secret;
 use crate::transport;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
@@ -27,7 +28,9 @@ pub enum Outcome {
 
 pub struct Bridge<'a> {
     pub endpoint: &'a Url,
-    pub token: &'a str,
+    /// Supplies the bearer for each request (renewing it when near expiry). Called before a
+    /// request is sent; a request is never re-sent with a new token.
+    pub token: &'a dyn Fn() -> Result<Secret, String>,
 }
 
 fn rpc_error(id: &Value, code: i64, msg: &str) -> Value {
@@ -150,12 +153,23 @@ impl Bridge<'_> {
                 ids.iter()
                     .try_for_each(|id| emit(out, &rpc_error(id, code, m)))
             };
+            let bearer = match (self.token)() {
+                Ok(t) => t,
+                Err(e) => {
+                    let _ = writeln!(err, "error: {}", redact(&e));
+                    if fail_all(out, -32001, "login required").is_err() {
+                        return Outcome::Io;
+                    }
+                    continue;
+                }
+            };
+            let redact = |t: &str| bearer.redact(&redact(t));
             let mut req = ureq::http::Request::builder()
                 .method("POST")
                 .uri(self.endpoint.as_str())
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json, text/event-stream")
-                .header("Authorization", format!("Bearer {}", self.token));
+                .header("Authorization", format!("Bearer {}", bearer.expose()));
             if let Some(s) = &session {
                 req = req.header("Mcp-Session-Id", s);
             }
@@ -296,11 +310,11 @@ impl Bridge<'_> {
                 return Outcome::Io;
             }
         }
-        if let Some(s) = &session {
+        if let (Some(s), Ok(bearer)) = (&session, (self.token)()) {
             let mut d = ureq::http::Request::builder()
                 .method("DELETE")
                 .uri(self.endpoint.as_str())
-                .header("Authorization", format!("Bearer {}", self.token))
+                .header("Authorization", format!("Bearer {}", bearer.expose()))
                 .header("Mcp-Session-Id", s);
             if let Some(p) = &protocol {
                 d = d.header("MCP-Protocol-Version", p);
