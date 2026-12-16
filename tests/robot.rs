@@ -1143,3 +1143,399 @@ fn run_lines_helper_is_exercised() {
     let r = robot(&["api", "list"], &[], b"");
     assert_eq!(r.lines().len(), 1);
 }
+
+// ---------------- coverage: error paths ----------------
+
+fn cfg_err(r: &Run) {
+    assert_eq!(
+        (r.code, r.kind().as_str()),
+        (5, "config"),
+        "{}{}",
+        r.out,
+        r.err
+    );
+}
+
+fn login_args() -> [&'static str; 5] {
+    ["--profile", "w", "auth", "login", "--no-listen"]
+}
+
+fn can_read_unreadable() -> bool {
+    let p = tmp("probe");
+    std::fs::create_dir_all(&p).unwrap();
+    let f = p.join("f");
+    std::fs::write(&f, "x").unwrap();
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+    std::fs::read(&f).is_ok()
+}
+
+#[test]
+fn secret_env_values_with_whitespace_are_refused() {
+    let mut env = api_env("P", "http://127.0.0.1:9");
+    env.retain(|(k, _)| *k != "GRIST_API_KEY_P");
+    env.push(kv("GRIST_API_KEY_P", "has space"));
+    cfg_err(&robot(
+        &["--profile", "p", "request", "GET", "/api/orgs"],
+        &env,
+        b"",
+    ));
+}
+
+#[test]
+fn profile_selection_errors() {
+    let env = api_env("P", "http://127.0.0.1:9");
+    cfg_err(&robot(&["request", "GET", "/api/orgs"], &env, b""));
+    let r = robot(
+        &["--profile", "bad name!", "request", "GET", "/api/orgs"],
+        &env,
+        b"",
+    );
+    assert_eq!((r.code, r.kind().as_str()), (2, "usage"));
+    let mut e = env.clone();
+    e.push(kv("GRIST_PROFILE", "p"));
+    let r = robot(&["request", "GET", "/api/orgs"], &e, b"");
+    assert_eq!(r.kind(), "transport");
+}
+
+#[test]
+fn login_profile_argument_conflicts() {
+    let rig = Rig::new(3600);
+    let r = robot(
+        &["--profile", "w", "auth", "login", "other", "--no-listen"],
+        &rig.env(),
+        b"",
+    );
+    assert_eq!((r.code, r.kind().as_str()), (2, "usage"));
+    let r = robot(
+        &["auth", "login", "bad name!", "--no-listen"],
+        &rig.env(),
+        b"",
+    );
+    assert_eq!((r.code, r.kind().as_str()), (2, "usage"));
+    let r = robot(&["auth", "login", "w", "--no-listen"], &rig.env(), b"");
+    assert_eq!(r.code, 0, "{}{}", r.out, r.err);
+    let r = robot(
+        &["--profile", "w", "auth", "login", "w", "--no-listen"],
+        &rig.env(),
+        b"",
+    );
+    assert_eq!(r.code, 0, "{}{}", r.out, r.err);
+}
+
+#[test]
+fn login_timeout_out_of_range_is_usage() {
+    let rig = Rig::new(3600);
+    for t in ["0", "99999999"] {
+        let r = robot(
+            &[
+                "--profile",
+                "w",
+                "auth",
+                "login",
+                "--no-listen",
+                "--timeout",
+                t,
+            ],
+            &rig.env(),
+            b"",
+        );
+        assert_eq!((r.code, r.kind().as_str()), (2, "usage"), "{t}: {}", r.out);
+    }
+}
+
+#[test]
+fn state_directory_fallbacks() {
+    let rig = Rig::new(3600);
+    let strip = |e: &mut Vec<(&'static str, String)>| e.retain(|(k, _)| *k != "GRIST_STATE_DIR_W");
+    // nothing to derive a directory from
+    let mut env = rig.env();
+    strip(&mut env);
+    cfg_err(&robot(&login_args(), &env, b""));
+    // XDG_STATE_HOME
+    let xdg = tmp("xdg");
+    env.push(kv("XDG_STATE_HOME", xdg.to_str().unwrap()));
+    assert_eq!(robot(&login_args(), &env, b"").code, 0);
+    assert!(xdg.join("grist-cli/robot/w.json").exists());
+    // HOME
+    let mut env = rig.env();
+    strip(&mut env);
+    let home = tmp("home");
+    env.push(kv("HOME", home.to_str().unwrap()));
+    assert_eq!(robot(&login_args(), &env, b"").code, 0);
+    assert!(home.join(".local/state/grist-cli/robot/w.json").exists());
+}
+
+#[test]
+fn unusable_state_directory_and_lock_are_config_errors() {
+    let rig = Rig::new(3600);
+    // directory path is a regular file
+    std::fs::create_dir_all(rig.dir.parent().unwrap()).unwrap();
+    let blocker = tmp("blocker");
+    std::fs::write(&blocker, "x").unwrap();
+    let mut env = rig.env();
+    env.retain(|(k, _)| *k != "GRIST_STATE_DIR_W");
+    env.push(kv(
+        "GRIST_STATE_DIR_W",
+        blocker.join("sub").to_str().unwrap(),
+    ));
+    cfg_err(&robot(&login_args(), &env, b""));
+    // lock path is a directory
+    std::fs::create_dir_all(rig.dir.join("w.lock")).unwrap();
+    cfg_err(&robot(&login_args(), &rig.env(), b""));
+}
+
+#[test]
+fn state_file_that_is_a_directory_or_unreadable_is_refused() {
+    let rig = Rig::new(3600);
+    std::fs::create_dir_all(rig.state_file()).unwrap();
+    let r = robot(&login_args(), &rig.env(), b"");
+    cfg_err(&r);
+    assert!(r.out.contains("not a regular file"));
+    std::fs::remove_dir(rig.state_file()).unwrap();
+    rig.login();
+    if !can_read_unreadable() {
+        std::fs::set_permissions(rig.state_file(), std::fs::Permissions::from_mode(0o000)).unwrap();
+        let r = rig.get();
+        cfg_err(&r);
+        assert!(r.out.contains("cannot read"));
+    }
+}
+
+#[test]
+fn unwritable_state_directory_fails_the_login() {
+    if can_read_unreadable() {
+        return; // running as root: permissions are not enforced
+    }
+    let rig = Rig::new(3600);
+    rig.login();
+    std::fs::set_permissions(&rig.dir, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let r = robot(&login_args(), &rig.env(), b"");
+    std::fs::set_permissions(&rig.dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    cfg_err(&r);
+    assert!(r.out.contains("cannot write state file") || r.out.contains("lock"));
+}
+
+#[test]
+fn second_login_replaces_pending_and_keeps_tokens() {
+    let rig = Rig::new(3600);
+    rig.login();
+    let (_, u1) = rig.start();
+    let (_, u2) = rig.start();
+    let st: Value =
+        serde_json::from_str(&std::fs::read_to_string(rig.state_file()).unwrap()).unwrap();
+    assert_eq!(st["refresh_token"], "rt-SECRET-1");
+    let q2: std::collections::HashMap<_, _> = u2.query_pairs().into_owned().collect();
+    assert_eq!(st["pending"]["state"], q2["state"].as_str());
+    // the first attempt's state no longer matches
+    let r = rig.complete(&rig.redirect_url(&u1, CODE));
+    cfg_err(&r);
+    assert!(r.out.contains("state mismatch"));
+    // tokens still work and status reports the pending login
+    assert_eq!(rig.get().code, 0);
+    let s = robot(&["--profile", "w", "auth", "status"], &rig.env(), b"");
+    assert_eq!(s.json()["data"]["login_pending"], true);
+}
+
+#[test]
+fn status_without_login_is_config() {
+    let rig = Rig::new(3600);
+    cfg_err(&robot(
+        &["--profile", "w", "auth", "status"],
+        &rig.env(),
+        b"",
+    ));
+}
+
+#[test]
+fn complete_rejects_malformed_redirects() {
+    let rig = Rig::new(3600);
+    let (_, u) = rig.start();
+    let q: std::collections::HashMap<_, _> = u.query_pairs().into_owned().collect();
+    let cases = [
+        format!("{}?code={CODE}", rig.redirect),
+        format!("{}?state={}", rig.redirect, q["state"]),
+        format!(
+            "{}?state={}&code={CODE}&iss=http://evil.example",
+            rig.redirect, q["state"]
+        ),
+    ];
+    for bad in cases {
+        let r = rig.complete(&bad);
+        assert_eq!(
+            (r.code, r.kind().as_str()),
+            (2, "usage"),
+            "{bad}: {}",
+            r.out
+        );
+        no_secrets(&r, &[CODE]);
+    }
+    assert!(rig.sh.lock().unwrap().token_forms.is_empty());
+    // missing iss: accepted or rejected depending on the server, never a token exchange error
+    let no_iss = format!("{}?state={}&code={CODE}", rig.redirect, q["state"]);
+    let r = rig.complete(&no_iss);
+    assert!(r.code == 0 || r.code == 2, "{}", r.out);
+}
+
+#[test]
+fn complete_input_errors() {
+    let rig = Rig::new(3600);
+    let r = robot(
+        &[
+            "--profile",
+            "w",
+            "auth",
+            "complete",
+            "--redirect-url-file",
+            "/nonexistent/x",
+        ],
+        &rig.env(),
+        b"",
+    );
+    assert_eq!((r.code, r.kind().as_str()), (2, "usage"));
+    let r = robot(
+        &[
+            "--profile",
+            "w",
+            "auth",
+            "complete",
+            "--redirect-url-file",
+            "/x",
+            "--redirect-url-stdin",
+        ],
+        &rig.env(),
+        b"",
+    );
+    assert_eq!(r.code, 2);
+    // redirect variable missing
+    let mut env = rig.env();
+    env.retain(|(k, _)| *k != "GRIST_REDIRECT_URI_W");
+    cfg_err(&robot(
+        &["--profile", "w", "auth", "complete", "--redirect-url-stdin"],
+        &env,
+        b"x",
+    ));
+}
+
+#[test]
+fn wrong_code_consumes_the_attempt() {
+    let rig = Rig::new(3600);
+    let (_, u) = rig.start();
+    let r = rig.complete(&rig.redirect_url(&u, "wrong-code"));
+    assert_eq!((r.code, r.kind().as_str()), (5, "auth"));
+    assert!(rig
+        .complete(&rig.redirect_url(&u, CODE))
+        .out
+        .contains("no login in progress"));
+}
+
+#[test]
+fn refresh_with_unreachable_issuer_is_retryable_transport() {
+    let rig = Rig::new(3600);
+    let dead = "http://127.0.0.1:1";
+    std::fs::create_dir_all(&rig.dir).unwrap();
+    let st = serde_json::json!({
+        "version": 1, "issuer": dead, "client_id": "cid-1",
+        "refresh_token": "rt-SECRET-1", "access_token": "at-SECRET-1",
+        "expires_at": 1, "pending": null});
+    let f = rig.state_file();
+    std::fs::write(&f, st.to_string()).unwrap();
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let mut env = rig.env();
+    env.retain(|(k, _)| *k != "GRIST_BASE_URL_W");
+    env.push(kv("GRIST_BASE_URL_W", dead));
+    let r = robot(
+        &["--profile", "w", "request", "GET", "/api/orgs"],
+        &env,
+        b"",
+    );
+    assert_eq!(r.kind(), "transport");
+    assert_eq!(r.json()["error"]["retryable"], true);
+    no_secrets(&r, &OAUTH_SECRETS);
+    // status and login against the dead issuer
+    let r = robot(&login_args(), &env, b"");
+    assert_eq!(r.kind(), "transport");
+}
+
+#[test]
+fn listen_mode_refuses_a_busy_port() {
+    let rig = Rig::new(3600);
+    let ru = url::Url::parse(&rig.redirect).unwrap();
+    let _hold = std::net::TcpListener::bind(("127.0.0.1", ru.port().unwrap())).unwrap();
+    let r = robot(
+        &["--profile", "w", "auth", "login", "--timeout", "2"],
+        &rig.env(),
+        b"",
+    );
+    cfg_err(&r);
+}
+
+#[test]
+fn listen_mode_rejects_issuer_mismatch() {
+    let rig = Rig::new(3600);
+    let r = std::thread::scope(|t| {
+        let h = t.spawn(|| {
+            bin(
+                &rig.env(),
+                &["--profile", "w", "auth", "login", "--timeout", "10"],
+            )
+            .output()
+            .unwrap()
+        });
+        let ru = url::Url::parse(&rig.redirect).unwrap();
+        let state = loop {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            if let Ok(t) = std::fs::read_to_string(rig.state_file()) {
+                if let Ok(v) = serde_json::from_str::<Value>(&t) {
+                    if let Some(s) = v["pending"]["state"].as_str() {
+                        break s.to_string();
+                    }
+                }
+            }
+        };
+        for _ in 0..200 {
+            if let Ok(mut s) = std::net::TcpStream::connect(("127.0.0.1", ru.port().unwrap())) {
+                let _ = write!(
+                    s,
+                    "GET /callback?state={state}&code={CODE}&iss=http%3A%2F%2Fevil.example HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+                    ru.port().unwrap()
+                );
+                let mut b = String::new();
+                let _ = s.read_to_string(&mut b);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        h.join().unwrap()
+    });
+    let out = String::from_utf8_lossy(&r.stdout).into_owned();
+    assert!(out.contains("does not match the issuer"), "{out}");
+    assert!(rig.sh.lock().unwrap().token_forms.is_empty());
+}
+
+#[test]
+fn bad_scope_variable_is_config() {
+    let rig = Rig::new(3600);
+    let mut env = rig.env();
+    env.push(kv("GRIST_SCOPE_W", "bad\u{7}scope"));
+    cfg_err(&robot(&login_args(), &env, b""));
+}
+
+#[test]
+fn api_key_and_oauth_together_are_refused_and_oauth_secret_validated() {
+    let rig = Rig::new(3600);
+    let mut env = rig.env();
+    env.push(kv("GRIST_API_KEY_W", API_KEY));
+    cfg_err(&robot(
+        &["--profile", "w", "request", "GET", "/api/orgs"],
+        &env,
+        b"",
+    ));
+    let mut env = rig.env();
+    env.retain(|(k, _)| *k != "GRIST_CLIENT_SECRET_W");
+    env.push(kv("GRIST_CLIENT_SECRET_W", "a b"));
+    cfg_err(&robot(
+        &["--profile", "w", "request", "GET", "/api/orgs"],
+        &env,
+        b"",
+    ));
+}
