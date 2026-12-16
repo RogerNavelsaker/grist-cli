@@ -130,22 +130,8 @@ impl Refresher<'_> {
             .write(true)
             .open(self.lock_dir.join(format!("oauth-{}.lock", &id[..24])))
             .map_err(|e| fail(&e))?;
-        let deadline = Instant::now() + LOCK_WAIT;
-        loop {
-            match f.try_lock() {
-                Ok(()) => return Ok(f),
-                Err(std::fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(25));
-                }
-                Err(std::fs::TryLockError::WouldBlock) => {
-                    return Err(format!(
-                        "another grist process is refreshing the token for `{}`; retry shortly",
-                        self.name
-                    ))
-                }
-                Err(std::fs::TryLockError::Error(e)) => return Err(fail(&e)),
-            }
-        }
+        lock_exclusive(&f, &self.name)?;
+        Ok(f)
     }
 
     fn renew(&self) -> Result<Secret, RenewError> {
@@ -226,6 +212,27 @@ impl Refresher<'_> {
                     .iter()
                     .fold(rt.redact(&m), |m, s| s.redact(&m));
                 Err(Transient(m))
+            }
+        }
+    }
+}
+
+/// Take the exclusive advisory lock on `f`, waiting up to 30 s.
+pub fn lock_exclusive(f: &std::fs::File, who: &str) -> Result<(), String> {
+    let deadline = Instant::now() + LOCK_WAIT;
+    loop {
+        match f.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(std::fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            Err(std::fs::TryLockError::WouldBlock) => {
+                return Err(format!(
+                    "another grist process is refreshing the token for `{who}`; retry shortly"
+                ))
+            }
+            Err(std::fs::TryLockError::Error(e)) => {
+                return Err(format!("cannot lock token refresh: {e}"))
             }
         }
     }

@@ -12,6 +12,8 @@ pub struct Response {
     pub content_type: Option<String>,
     pub body: Vec<u8>,
     pub final_url: Url,
+    /// Response headers (lowercase names; `set-cookie` omitted).
+    pub headers: Vec<(String, String)>,
 }
 
 #[derive(Debug)]
@@ -142,6 +144,12 @@ pub fn execute(origin: &Url, req: &Prepared, token: Option<&str>) -> Result<Resp
             .get("content-type")
             .and_then(|v| v.to_str().ok())
             .map(str::to_string);
+        let headers = resp
+            .headers()
+            .iter()
+            .filter(|(k, _)| k.as_str() != "set-cookie")
+            .filter_map(|(k, v)| Some((k.as_str().to_string(), v.to_str().ok()?.to_string())))
+            .collect();
         let mut out = Vec::new();
         resp.into_body()
             .into_reader()
@@ -152,6 +160,7 @@ pub fn execute(origin: &Url, req: &Prepared, token: Option<&str>) -> Result<Resp
             content_type,
             body: out,
             final_url: url,
+            headers,
         });
     }
 }
