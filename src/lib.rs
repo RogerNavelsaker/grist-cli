@@ -6,4 +6,5 @@ pub mod profile;
 pub mod refresh;
 pub mod registry;
 pub mod request;
+pub mod robot;
 pub mod transport;
