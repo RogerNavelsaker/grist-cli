@@ -51,6 +51,41 @@ Grist's OAuth consent/account step is Grist's own, separate from the identity pr
 - The bridge only forwards what the client sends; it never invokes tools itself.
 - **Limits:** requests are forwarded sequentially; no standalone GET stream for server-initiated messages; no SSE resumption (`Last-Event-ID`); live MCP refresh not verified.
 
+### Robot mode (`--robot-mode`)
+Explicit opt-in, global flag; no environment variable turns it on. Without it nothing changes and the namespaced variables below are **never read**. With it the two credential worlds never mix: robot mode never reads or writes the OS keyring, and normal mode never reads env credentials. Intended for cron, CI and sync jobs.
+
+- **Output:** every invocation prints one JSON document on stdout (the one exception is listen-mode `auth login`, below). Success: `{"ok":true,"data":...,"meta":{"operation","http_status","content_type","rate_limit","pagination"}}`. Failure: `{"ok":false,"error":{"kind","message","http_status","exit_code","retryable","hint"}}` with `kind` one of `usage|auth|scope|not_found|rate_limit|server|transport|config`. Exit codes are unchanged (2 usage, 3 transport, 4 HTTP status, 5 config/credentials). HTTP 401 -> `auth`, 403 -> `scope`, 404 -> `not_found`, 429 -> `rate_limit` (retryable), 5xx -> `server` (retryable), other 4xx -> `usage`. Binary bodies need `--output-file FILE` (alias of `-o`); `data` is then `{path,size,sha256}`. `api list`, `api describe` and `auth status` return envelopes too (`auth status` has `credential_source:"env"`). No prompts, no browser, no colour; stderr is for redacted diagnostics only, and every known secret is redacted from stdout, including `error.message`.
+- **Credentials** come from `GRIST_<FIELD>_<PROFILE>`. `<PROFILE>` is the `--profile` name uppercased with every non `[A-Z0-9]` replaced by `_` (`my-main` -> `MY_MAIN`); a config profile that normalizes to the same suffix is an error. Un-namespaced variables (`API_KEY`, `GRIST_API_KEY`) are never read, and secrets are never accepted as flag values. Missing variables are reported by exact name.
+
+| Variable | Use |
+|---|---|
+| `GRIST_BASE_URL_<P>` | Bare origin (https, or loopback http). Required unless a config profile supplies it |
+| `GRIST_API_KEY_<P>` | API-key profile (robot mode is the only place an env key is accepted) |
+| `GRIST_CLIENT_ID_<P>` | OAuth profile (set instead of the API key; setting both is an error) |
+| `GRIST_CLIENT_SECRET_<P>` | OAuth, confidential client (optional) |
+| `GRIST_REDIRECT_URI_<P>` | OAuth, registered loopback redirect; needed for `auth login`/`auth complete` |
+| `GRIST_SCOPE_<P>` | OAuth scopes, space separated (default `doc:read`; `offline_access` is always added) |
+| `GRIST_STATE_DIR_<P>` | OAuth state directory (default `$XDG_STATE_HOME/grist-cli/robot`, else `~/.local/state/grist-cli/robot`) |
+
+- **OAuth state file** `<state dir>/<profile>.json` is the only token store (there is no refresh-token seed variable and no keyring export, so a robot profile is its own authorization, separate from any keyring profile). Directory 0700, file 0600 created before writing, fsync + atomic rename, exclusive `flock` (`<profile>.lock`) around read-refresh-write with a reload after the lock, and a rotated refresh token is persisted in the same atomic write that precedes use of the new access token. Files with group/world access, another owner, or a symlink are refused. Tokens are renewed when < 60 s remain; `invalid_grant` is kind `auth` (log in again).
+- **First login inside robot mode** (no keyring, no browser launched):
+  - `grist --robot-mode --profile P auth login [--timeout SECS] [--no-listen]` writes a pending attempt (state, PKCE verifier, expiry) to the state file and prints the authorize envelope: `data.authorize_url`, `data.redirect_uri`, `data.expires_in`, `data.mode`. With `--no-listen` (`mode:"manual"`, default 600 s) it exits there. Otherwise (`mode:"listen"`, default 120 s) it binds the registered loopback redirect, so **listen mode prints two JSON lines**: the authorize envelope first, the final result (`data.authenticated:true`, no tokens, or an error) last. Read the last line for the outcome.
+  - `grist --robot-mode --profile P auth complete (--redirect-url-file PATH | --redirect-url-stdin)` finishes a manual login on any machine: open the URL, then save the full redirect URL (it carries the single-use code) to a file or pipe it on stdin. Scheme/host/port/path must equal the registered redirect, `state` must match the pending attempt, `iss` is checked, `error=access_denied` is reported as `auth`. The attempt is consumed before the code is exchanged, so expired or replayed attempts fail with `config` and the redirect URL is never accepted as an argument.
+  - `auth create|list|logout` and `mcp` are refused in robot mode (kind `config`): the `mcp` bridge keeps using keyring profiles and is out of scope for robot mode.
+
+```sh
+# cron / CI, API key
+export GRIST_BASE_URL_CI=https://docs.example.com GRIST_API_KEY_CI="$SECRET_FROM_CI_STORE"
+grist --robot-mode --profile ci --doc "$DOC" api call listTables | jq -e '.ok'
+
+# workout-sync: one-time OAuth login on a headless box, then unattended runs
+export GRIST_BASE_URL_SYNC=https://docs.example.com GRIST_CLIENT_ID_SYNC=... GRIST_REDIRECT_URI_SYNC=http://127.0.0.1:8765/callback
+grist --robot-mode --profile sync auth login --no-listen | jq -r .data.authorize_url   # open anywhere
+grist --robot-mode --profile sync auth complete --redirect-url-file ./redirect.txt
+grist --robot-mode --profile sync --doc "$DOC" api call listTables                       # from cron
+```
+Verified against loopback mocks only; no live server was used.
+
 ### Serialization
 - Path params: each value percent-encoded (all but `A-Za-z0-9-._~`, so `/` becomes `%2F`); empty, `.` and `..` rejected. Unknown or missing path params are errors.
 - Query: names and values percent-encoded (space is `%20`); unknown names and missing required ones are errors for `api call`.

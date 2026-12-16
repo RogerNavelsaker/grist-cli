@@ -27,11 +27,11 @@ pub struct Ctx<'a> {
     pub err: &'a mut dyn Write,
 }
 
-type Code = u8;
-const USAGE: Code = 2;
-const TRANSPORT: Code = 3;
-const HTTP: Code = 4;
-const CREDENTIALS: Code = 5;
+pub(crate) type Code = u8;
+pub(crate) const USAGE: Code = 2;
+pub(crate) const TRANSPORT: Code = 3;
+pub(crate) const HTTP: Code = 4;
+pub(crate) const CREDENTIALS: Code = 5;
 
 #[derive(Parser)]
 #[command(
@@ -39,19 +39,23 @@ const CREDENTIALS: Code = 5;
     version,
     about = "Grist CLI (registry, generic REST execution, API-key and OAuth profiles)"
 )]
-struct Cli {
+pub(crate) struct Cli {
     /// Profile to use (origin + credential); also GRIST_PROFILE
     #[arg(long, global = true)]
-    profile: Option<String>,
+    pub(crate) profile: Option<String>,
     /// Document id for `api call` {docId}; overrides the profile's default doc
     #[arg(long, global = true)]
-    doc: Option<String>,
+    pub(crate) doc: Option<String>,
+    /// Machine mode: one JSON document on stdout, no prompts, credentials only from
+    /// namespaced GRIST_*_<PROFILE> environment variables (never the OS keyring)
+    #[arg(long, global = true)]
+    pub(crate) robot_mode: bool,
     #[command(subcommand)]
-    command: Command,
+    pub(crate) command: Command,
 }
 
 #[derive(Subcommand)]
-enum Command {
+pub(crate) enum Command {
     /// Inspect the registry of Grist API operations (no requests are made)
     Api {
         #[command(subcommand)]
@@ -81,26 +85,26 @@ enum Command {
 }
 
 #[derive(clap::Args)]
-struct IoArgs {
+pub(crate) struct IoArgs {
     /// Query parameter NAME=VALUE (repeatable; value is percent-encoded)
     #[arg(long = "query", short = 'q')]
-    query: Vec<String>,
+    pub(crate) query: Vec<String>,
     /// Extra header `Name: value` (repeatable)
     #[arg(long = "header", short = 'H')]
-    header: Vec<String>,
+    pub(crate) header: Vec<String>,
     /// JSON body: literal, @file, or - for stdin
     #[arg(long, conflicts_with = "form")]
-    json: Option<String>,
+    pub(crate) json: Option<String>,
     /// Multipart field: NAME=VALUE or NAME=@file[;type=MIME][;filename=NAME] (repeatable)
     #[arg(long = "form", short = 'F')]
-    form: Vec<String>,
+    pub(crate) form: Vec<String>,
     /// Write response body to this file instead of stdout
-    #[arg(long, short = 'o')]
-    output: Option<std::path::PathBuf>,
+    #[arg(long, short = 'o', visible_alias = "output-file")]
+    pub(crate) output: Option<std::path::PathBuf>,
 }
 
 #[derive(Subcommand)]
-enum AuthAction {
+pub(crate) enum AuthAction {
     /// Create a profile and store its API key (hidden prompt, or first line of stdin when piped)
     Create {
         name: String,
@@ -132,9 +136,26 @@ enum AuthAction {
     },
     /// API-key profile: replace the key. OAuth profile: browser login (PKCE, loopback callback)
     Login {
+        /// Profile name (same as --profile)
+        name: Option<String>,
         /// OAuth: seconds to wait for the browser callback (default 120, max 600)
-        #[arg(long)]
+        #[arg(long, visible_alias = "timeout")]
         timeout_secs: Option<u64>,
+        /// Robot mode: print the authorize URL and exit; finish with `auth complete`
+        #[arg(long)]
+        no_listen: bool,
+    },
+    /// Robot mode only: finish an OAuth login from the redirect URL (read from a file or
+    /// stdin, never from an argument because it carries the single-use code)
+    Complete {
+        /// Profile name (same as --profile)
+        name: Option<String>,
+        /// File holding the full redirect URL
+        #[arg(long, conflicts_with = "redirect_url_stdin")]
+        redirect_url_file: Option<std::path::PathBuf>,
+        /// Read the full redirect URL from stdin
+        #[arg(long)]
+        redirect_url_stdin: bool,
     },
     /// List profiles (never shows keys)
     List {
@@ -153,7 +174,7 @@ enum AuthAction {
 }
 
 #[derive(Subcommand)]
-enum ApiAction {
+pub(crate) enum ApiAction {
     /// List registered operations
     List {
         /// Only operations with this tag
@@ -204,7 +225,7 @@ fn read_json(c: &mut Ctx, arg: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-fn build_body(c: &mut Ctx, io: &IoArgs) -> Result<Body, String> {
+pub(crate) fn build_body(c: &mut Ctx, io: &IoArgs) -> Result<Body, String> {
     if let Some(j) = &io.json {
         return Ok(Body::Json(read_json(c, j)?));
     }
@@ -218,7 +239,7 @@ fn build_body(c: &mut Ctx, io: &IoArgs) -> Result<Body, String> {
         .map(Body::Multipart)
 }
 
-fn build_params(io: &IoArgs, path: &[String]) -> Result<Params, String> {
+pub(crate) fn build_params(io: &IoArgs, path: &[String]) -> Result<Params, String> {
     Ok(Params {
         path: path
             .iter()
@@ -237,7 +258,7 @@ fn build_params(io: &IoArgs, path: &[String]) -> Result<Params, String> {
     })
 }
 
-fn is_textual(content_type: Option<&str>) -> bool {
+pub(crate) fn is_textual(content_type: Option<&str>) -> bool {
     content_type.is_none_or(|c| {
         let c = c.to_ascii_lowercase();
         c.starts_with("text/") || c.contains("json") || c.contains("xml")
@@ -245,10 +266,10 @@ fn is_textual(content_type: Option<&str>) -> bool {
 }
 
 /// A resolved profile plus its key, ready to make requests.
-struct Session {
-    name: String,
-    profile: Profile,
-    key: Secret,
+pub(crate) struct Session {
+    pub(crate) name: String,
+    pub(crate) profile: Profile,
+    pub(crate) key: Secret,
 }
 
 /// Origin used to bind credentials, re-normalized from the config so hand-edited
@@ -257,7 +278,7 @@ fn bound_origin(p: &Profile) -> Result<String, String> {
     profile::normalize_origin(&p.base_url)
 }
 
-fn config_file(c: &Ctx) -> Result<std::path::PathBuf, String> {
+pub(crate) fn config_file(c: &Ctx) -> Result<std::path::PathBuf, String> {
     profile::config_path(|k| c.env.get(k).cloned())
 }
 
@@ -553,8 +574,17 @@ fn auth(c: &mut Ctx, profile_flag: &Option<String>, action: AuthAction) -> AuthR
             );
             Ok(0)
         }
-        AuthAction::Login { timeout_secs } => {
-            let name = require_profile(profile_flag).map_err(usage_err)?;
+        AuthAction::Complete { .. } => Err(usage_err("`auth complete` needs --robot-mode".into())),
+        AuthAction::Login {
+            name,
+            timeout_secs,
+            no_listen,
+        } => {
+            if no_listen {
+                return Err(usage_err("--no-listen needs --robot-mode".into()));
+            }
+            let flag = name.or_else(|| profile_flag.clone());
+            let name = require_profile(&flag).map_err(usage_err)?;
             let (_, cfg) = load_config(c).map_err(cred_err)?;
             let Some(p) = cfg.profiles.get(name) else {
                 return Err(usage_err(format!(
@@ -783,7 +813,7 @@ fn store_login(
 }
 
 /// Fill `docId` from `--doc`, else the profile default doc, unless given with `--path`.
-fn route_doc(
+pub(crate) fn route_doc(
     op: &Operation,
     params: &mut Params,
     doc_flag: &Option<String>,
@@ -812,8 +842,10 @@ fn route_doc(
 
 /// Run the CLI with `args` (including argv[0]). Returns the process exit code.
 pub fn run(args: Vec<std::ffi::OsString>, c: &mut Ctx) -> Code {
+    let robot_hint = args.iter().any(|a| a == "--robot-mode");
     let cli = match Cli::try_parse_from(args) {
         Ok(cli) => cli,
+        Err(e) if robot_hint => return crate::robot::parse_error(c, &e),
         Err(e) => {
             let code = if e.use_stderr() { USAGE } else { 0 };
             let _ = if e.use_stderr() {
@@ -824,6 +856,9 @@ pub fn run(args: Vec<std::ffi::OsString>, c: &mut Ctx) -> Code {
             return code;
         }
     };
+    if cli.robot_mode {
+        return crate::robot::run(cli, c);
+    }
     // GRIST_PROFILE comes from the injected env (not the process env) so tests stay hermetic.
     let profile = cli.profile.clone().or_else(|| {
         c.env
