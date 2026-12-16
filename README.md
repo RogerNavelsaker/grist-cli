@@ -75,5 +75,6 @@ Grist's OAuth consent/account step is Grist's own, separate from the identity pr
 - `application/json` and `multipart/form-data` are the only request media types in the spec; others would be rejected.
 
 ### Development
+- Enter the toolchain shell (Rust, fmt, clippy, git, jq, ripgrep from pinned nixpkgs-multiverse): `devenv shell` (or `direnv allow`).
 - Registry is generated: `python3 -I tools/gen_registry.py` (needs PyYAML); CI checks it is current and that `cargo test --locked` finds exactly one registry entry per spec method/path.
 - Gates: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo llvm-cov --locked --fail-under-lines 90`.
