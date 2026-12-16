@@ -51,6 +51,50 @@ Grist's OAuth consent/account step is Grist's own, separate from the identity pr
 - The bridge only forwards what the client sends; it never invokes tools itself.
 - **Limits:** requests are forwarded sequentially; no standalone GET stream for server-initiated messages; no SSE resumption (`Last-Event-ID`); live MCP refresh not verified.
 
+### MCP relay (`grist mcp serve`, OAuth profiles only; loopback-mock tested only)
+One grist-cli process holds the single Grist credential and serves **several agents over the network**. It does not re-implement Grist operations: it forwards JSON-RPC to Grist's own MCP endpoint (`ORIGIN/api/mcp`, or `--doc`) and filters/authorizes. The stdio bridge (`grist mcp`) is unchanged.
+
+```
+agent --Bearer <client token>--> grist mcp serve --Bearer <Grist OAuth token>--> Grist /api/mcp
+```
+
+```sh
+grist mcp token create claude-code --tools read --expires 30d   # prints the token ONCE
+grist mcp token list | revoke NAME
+grist --profile work mcp --site serve --listen 127.0.0.1:8788 [--allow-write] \
+      [--tls-cert F --tls-key F | --insecure-allow-plaintext] [--max-clients 32] \
+      [--allow-origin https://app.example ...] [--allow-host relay.example ...] \
+      [--budget-hour 600 --budget-day 5000 --budget-month 0] [--audit-log FILE]
+grist --robot-mode --profile ci mcp --site serve ...             # env + state-file credentials; stdout = one startup JSON line
+```
+
+**Spec and upstream facts** (checked 2026-12-16): the latest MCP revision (2026-07-28) removed protocol sessions, the GET stream and `initialize`; Streamable HTTP is POST-only with `MCP-Protocol-Version`/`Mcp-Method` headers. Grist's MCP behavior is not documented per revision, so the relay supports both styles: legacy clients (`initialize`, `Mcp-Session-Id`, optional GET stream) get full session mapping; requests with `MCP-Protocol-Version >= 2026-07-28` and no session id are forwarded statelessly (such a client should call `tools/list` first, because an unknown tool is treated as a write tool). **API-key profiles are refused**: Grist's MCP page says clients may authenticate with an API key "in an Authorization header" but gives no scheme and the key was not verified live, so only OAuth bearers are used (unverified; revisit once an API-key profile is tested against `/api/mcp`).
+
+**Sessions.** One upstream session per client session (not pooled): the relay mints its own random `Mcp-Session-Id`, bound to the token that created it (another client's id behaves like an unknown one, 404). The upstream session id, `Set-Cookie`, `Location`, `WWW-Authenticate` and all other upstream headers are never forwarded; only `Content-Type` is. Idle sessions are closed after `--session-idle-secs` (upstream `DELETE` is sent); at most 16 sessions per client. The client `Authorization` header is never sent upstream; the Grist bearer is also scrubbed from every relayed frame (`[REDACTED]`).
+
+**Filtering.** Per client token: `--tools read` (only `readOnlyHint: true`), `all`, or an explicit tool-name list. `tools/list` replies are filtered, and `tools/call` for a filtered tool is answered locally with JSON-RPC error `-32004` and never reaches Grist. Unannotated or unknown tools count as write tools. **Write tools need both** `--allow-write` on the server and a token grant that covers them (`all` or a name list); default is read-only. Only these client methods are accepted: `initialize ping tools/list tools/call resources/list resources/templates/list resources/read prompts/list prompts/get completion/complete` plus notifications and responses; JSON-RPC batches are refused. Grist's own permissions still apply: the relay acts as the credential's account, so a token can never do more than that account may.
+
+**Quota.** Grist has a monthly API limit ("Exceeded monthly API limit for this site"). Every upstream HTTP request (initialize, catalog fetch, calls) is charged to a shared budget with hour/day/30-day windows (`--budget-*`, `0` = unlimited; defaults 600/5000/unlimited: set `--budget-month` to your plan). Each known client (active tokens) is guaranteed `limit/clients` per window; the rest is first come. A 429, or Grist's quota text (in an HTTP error or in a tool result), blocks all upstream traffic locally (`Retry-After` or 1 h for the monthly text, 60 s for a bare 429). Clients see HTTP 429 plus JSON-RPC error `-32029` with `data.scope` (`hour|day|month|upstream-quota|upstream-429`) and `retryAfterSeconds`. Other errors: `-32001` credential unavailable/rejected (operator must `auth login`), `-32002` upstream error, `-32003` upstream timeout. `GET /healthz` is `{"status":"ok"}` without a token; with a client token it adds counters, session count and budget usage (no secrets).
+
+**Network security.** Binds loopback by default; a non-loopback bind refuses to start without TLS (`--tls-cert/--tls-key`, key must be 0600) unless `--insecure-allow-plaintext` (loud warning). Every request needs `Authorization: Bearer <token>` (query-string tokens are rejected with 400). Tokens are 256-bit random, only the SHA-256 is stored in `mcp-tokens.json` (0600, next to `profiles.json`, or `--token-file`), compared in constant time, can expire (`--expires`) or be revoked live, and carry `last_used`. `Host` must match the listen address, loopback names or `--allow-host`; a present `Origin` must be in `--allow-origin` (403 otherwise; requests without `Origin` are accepted) which blocks DNS rebinding. Limits: body `--max-body` (4 MiB), 15 s request read, 16 KiB headers, `--max-clients` connections (503 above), one request per connection, SIGINT/SIGTERM drain in-flight requests (10 s), close upstream sessions and flush `last_used`. Audit: JSON lines on stderr (and `--audit-log`, 0600) with `event`, `client`, `tool`, status, duration; never bodies or tokens.
+
+#### Deployment recipes
+- **Loopback + SSH** (single machine pair, no TLS needed): `grist --profile work mcp --site serve` on the server, then on the agent host `ssh -N -L 8788:127.0.0.1:8788 server`; agents use `http://127.0.0.1:8788/mcp`.
+- **Tailscale**: `tailscale cert host.tailnet.ts.net` then `grist ... serve --listen 100.x.y.z:8788 --tls-cert host.crt --tls-key host.key --allow-host host.tailnet.ts.net` (restrict with Tailscale ACLs; the token is still required). Or keep loopback and `tailscale serve --https=8788 127.0.0.1:8788` plus `--allow-host host.tailnet.ts.net`.
+- **Reverse proxy** (nginx/Caddy terminates TLS): relay on `127.0.0.1:8788`, `--allow-host mcp.example.com`; proxy to it with `proxy_buffering off` (SSE; the relay sends `X-Accel-Buffering: no`), `proxy_read_timeout` above `--upstream-timeout-secs`, and pass `Authorization`, `Mcp-Session-Id`, `MCP-Protocol-Version` unchanged. Add `--allow-origin` only for browser-based clients.
+
+#### Agent configuration
+```sh
+claude mcp add --transport http grist http://127.0.0.1:8788/mcp --header "Authorization: Bearer $GRIST_RELAY_TOKEN"
+```
+```json
+{"mcpServers": {"grist": {"type": "http", "url": "https://mcp.example.com/mcp",
+  "headers": {"Authorization": "Bearer ${GRIST_RELAY_TOKEN}"}}}}
+```
+Clients that only speak stdio can use `npx mcp-remote http://127.0.0.1:8788/mcp --header "Authorization: Bearer $GRIST_RELAY_TOKEN"`.
+
+**Relay limits:** one request per connection (no keep-alive); no batches; no SSE resumption beyond forwarding `Last-Event-ID` on GET; the `--doc` endpoint path is unverified (see above); live behavior against real Grist was not exercised beyond what is recorded in the PR.
+
 ### Robot mode (`--robot-mode`)
 Explicit opt-in, global flag; no environment variable turns it on. Without it nothing changes and the namespaced variables below are **never read**. With it the two credential worlds never mix: robot mode never reads or writes the OS keyring, and normal mode never reads env credentials. Intended for cron, CI and sync jobs.
 
@@ -71,7 +115,7 @@ Explicit opt-in, global flag; no environment variable turns it on. Without it no
 - **First login inside robot mode** (no keyring, no browser launched):
   - `grist --robot-mode --profile P auth login [--timeout SECS] [--no-listen]` writes a pending attempt (state, PKCE verifier, expiry) to the state file and prints the authorize envelope: `data.authorize_url`, `data.redirect_uri`, `data.expires_in`, `data.mode`. With `--no-listen` (`mode:"manual"`, default 600 s) it exits there. Otherwise (`mode:"listen"`, default 120 s) it binds the registered loopback redirect, so **listen mode prints two JSON lines**: the authorize envelope first, the final result (`data.authenticated:true`, no tokens, or an error) last. Read the last line for the outcome.
   - `grist --robot-mode --profile P auth complete (--redirect-url-file PATH | --redirect-url-stdin)` finishes a manual login on any machine: open the URL, then save the full redirect URL (it carries the single-use code) to a file or pipe it on stdin. Scheme/host/port/path must equal the registered redirect, `state` must match the pending attempt, `iss` is checked, `error=access_denied` is reported as `auth`. The attempt is consumed before the code is exchanged, so expired or replayed attempts fail with `config` and the redirect URL is never accepted as an argument.
-  - `auth create|list|logout` and `mcp` are refused in robot mode (kind `config`): the `mcp` bridge keeps using keyring profiles and is out of scope for robot mode.
+  - `auth create|list|logout`, the stdio `mcp` bridge and `mcp token` are refused in robot mode (kind `config`). Only `mcp serve` runs in robot mode (OAuth state file, see the relay section).
 
 ```sh
 # cron / CI, API key

@@ -5,6 +5,7 @@ pub mod oauth;
 pub mod profile;
 pub mod refresh;
 pub mod registry;
+pub mod relay;
 pub mod request;
 pub mod robot;
 pub mod transport;

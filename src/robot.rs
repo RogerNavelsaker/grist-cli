@@ -1030,11 +1030,53 @@ fn run_inner(cli: Cli, c: &mut Ctx, secrets: &mut Vec<Secret>) -> Rr<Value> {
             },
             "profile and keyring management is normal-mode only; robot mode reads GRIST_*_<PROFILE> env variables",
         )),
+        Command::Mcp {
+            site,
+            action: Some(crate::relay::cmd::McpAction::Serve(a)),
+        } => mcp_serve(c, &profile, &doc, site, &a, secrets),
         Command::Mcp { .. } => Err(not_in_robot(
             "mcp",
-            "the MCP bridge uses keyring profiles; run it without --robot-mode",
+            "only `mcp serve` is available in robot mode; the stdio bridge and token management use keyring/config files",
         )),
     }
+}
+
+/// `mcp serve --robot-mode`: credentials from the namespaced environment, OAuth state file.
+fn mcp_serve(
+    c: &Ctx,
+    profile: &Option<String>,
+    doc: &Option<String>,
+    site: bool,
+    a: &crate::relay::cmd::ServeArgs,
+    secrets: &mut Vec<Secret>,
+) -> Rr<Value> {
+    if site && doc.is_some() {
+        return Err(RobotError::usage("--site and --doc are mutually exclusive"));
+    }
+    let name = selected_profile(profile, c)?;
+    let r = resolve(c, &name, secrets)?;
+    if matches!(r.cred, Cred::ApiKey(_)) {
+        return Err(RobotError::config(
+            "`mcp serve` requires an OAuth credential",
+            "an API key is never sent to the MCP endpoint; configure OAuth for this profile",
+        ));
+    }
+    let endpoint = transport::parse_origin(&r.origin)
+        .map_err(|e| e.to_string())
+        .and_then(|o| cli::mcp_endpoint(&o, &session(&r, Secret::new("")), doc, site))
+        .map_err(RobotError::usage)?;
+    let supplier = || oauth_access(c, &r, &mut Vec::new()).map_err(|e| e.message);
+    let dir = crate::relay::cmd::token_dir(c);
+    crate::relay::cmd::run_serve(dir, a, endpoint, &supplier, true).map_err(
+        |(code, m)| match code {
+            cli::USAGE => RobotError::usage(m),
+            cli::CREDENTIALS => {
+                RobotError::new("auth", code, m, "check the OAuth state and token file")
+            }
+            _ => RobotError::transport(m, false),
+        },
+    )?;
+    Ok(json!({"ok": true, "data": {"stopped": true}, "meta": {"operation": "mcp.serve"}}))
 }
 
 /// Entry point for an invocation with `--robot-mode`.
