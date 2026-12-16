@@ -71,8 +71,10 @@ pub(crate) enum Command {
     /// endpoint /api/mcp instead and cannot be combined with --doc.
     Mcp {
         /// Use the site-wide endpoint (/api/mcp) instead of a document endpoint
-        #[arg(long)]
+        #[arg(long, global = true)]
         site: bool,
+        #[command(subcommand)]
+        action: Option<crate::relay::cmd::McpAction>,
     },
     /// Send `METHOD /api/...` to the profile's origin
     Request {
@@ -892,7 +894,15 @@ pub fn run(args: Vec<std::ffi::OsString>, c: &mut Ctx) -> Code {
                 Err(e) => fail(c, CREDENTIALS, e),
             }
         }
-        Command::Mcp { site } => run_mcp(c, &cli.profile, &cli.doc, site),
+        Command::Mcp { site, action: None } => run_mcp(c, &cli.profile, &cli.doc, site),
+        Command::Mcp {
+            site,
+            action: Some(crate::relay::cmd::McpAction::Serve(a)),
+        } => run_mcp_serve(c, &cli.profile, &cli.doc, site, &a),
+        Command::Mcp {
+            action: Some(crate::relay::cmd::McpAction::Token { action }),
+            ..
+        } => crate::relay::cmd::run_token(c, action),
         Command::Api { action } => run_api(c, &reg, &cli.profile, &cli.doc, action),
     }
 }
@@ -982,7 +992,7 @@ fn run_api(
 }
 
 /// MCP endpoint: `/api/mcp` (site) or `/api/docs/{doc}/mcp`. Never falls back between them.
-fn mcp_endpoint(
+pub(crate) fn mcp_endpoint(
     origin: &url::Url,
     sess: &Session,
     doc_flag: &Option<String>,
@@ -1010,6 +1020,53 @@ fn mcp_endpoint(
         .clear()
         .extend(segs);
     Ok(u)
+}
+
+fn run_mcp_serve(
+    c: &mut Ctx,
+    profile_flag: &Option<String>,
+    doc_flag: &Option<String>,
+    site: bool,
+    args: &crate::relay::cmd::ServeArgs,
+) -> Code {
+    if site && doc_flag.is_some() {
+        return usage(c, "--site and --doc are mutually exclusive");
+    }
+    let sess = match require_profile(profile_flag).and_then(|n| open_session(c, n)) {
+        Ok(s) => s,
+        Err(e) => return fail(c, CREDENTIALS, e),
+    };
+    if sess.profile.auth != AuthMode::Oauth {
+        return fail(
+            c,
+            CREDENTIALS,
+            format!(
+                "`mcp serve` requires an OAuth profile; `{}` uses an API key, which is never sent to the MCP endpoint",
+                sess.name
+            ),
+        );
+    }
+    let endpoint = match transport::parse_origin(&sess.profile.base_url)
+        .map_err(|e| e.to_string())
+        .and_then(|o| mcp_endpoint(&o, &sess, doc_flag, site))
+    {
+        Ok(u) => u,
+        Err(e) => return usage(c, e),
+    };
+    let origin = match bound_origin(&sess.profile) {
+        Ok(o) => o,
+        Err(e) => return fail(c, CREDENTIALS, e),
+    };
+    let refresher = match refresher(c, &sess.profile, &origin, &sess.name) {
+        Ok(r) => r,
+        Err(e) => return fail(c, CREDENTIALS, e),
+    };
+    let token = || refresher.access_token().map_err(|e| sess.key.redact(&e));
+    let dir = crate::relay::cmd::token_dir(c);
+    match crate::relay::cmd::run_serve(dir, args, endpoint, &token, false) {
+        Ok(()) => 0,
+        Err((code, m)) => fail(c, code, m),
+    }
 }
 
 fn run_mcp(
