@@ -1,3 +1,4 @@
 /target
-.devenv/
+.den/.cache
+.den/.gc-root
 .direnv/

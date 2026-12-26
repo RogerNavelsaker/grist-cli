@@ -1,0 +1,9 @@
+include = ["/workspace/common/main"]
+
+packages = [
+  "nx.cargo",
+  "nx.rustc",
+  "nx.rustfmt",
+  "nx.clippy",
+  "nx.curl",
+]
