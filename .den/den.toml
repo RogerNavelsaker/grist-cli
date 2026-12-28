@@ -1,9 +1,5 @@
-include = ["/workspace/common/main"]
+include = ["/workspace/common/main", "hub.rust"]
+packages = ["nx.curl"]
 
-packages = [
-  "nx.cargo",
-  "nx.rustc",
-  "nx.rustfmt",
-  "nx.clippy",
-  "nx.curl",
-]
+[envs]
+hub = "github:RogerNavelsaker/denhub"
